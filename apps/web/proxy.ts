@@ -1,19 +1,20 @@
-import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
+import { clerkMiddleware } from '@clerk/nextjs/server';
 import { NextResponse, type NextRequest, type NextFetchEvent } from 'next/server';
 import { clerkConfigured } from './auth-config';
 
-const isPublic = createRouteMatcher(['/', '/sign-in(.*)', '/status']);
-const authenticate = clerkMiddleware(async (auth, request) => {
-  if (!isPublic(request)) {
-    const session = await auth();
-    if (!session.isAuthenticated) return session.redirectToSignIn();
-  }
-}, { signInUrl: '/sign-in' });
+const authenticate = clerkMiddleware({ signInUrl: '/sign-in' });
 
-export default function proxy(request: NextRequest, event: NextFetchEvent) {
-  if (clerkConfigured) return authenticate(request, event);
-  if (!isPublic(request)) return NextResponse.redirect(new URL('/sign-in', request.url));
-  return NextResponse.next();
+export default async function proxy(request: NextRequest, event: NextFetchEvent) {
+  if (!clerkConfigured) return NextResponse.next();
+
+  const response = await authenticate(request, event);
+  if (response?.headers.get('x-middleware-rewrite') === request.url) {
+    // Clerk attaches auth headers using a self-rewrite. Resume locally even when
+    // the browser's hostname differs from the hostname Next.js bound to.
+    response.headers.delete('x-middleware-rewrite');
+    response.headers.set('x-middleware-next', '1');
+  }
+  return response;
 }
 
 export const config = {

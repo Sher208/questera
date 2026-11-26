@@ -15,6 +15,6 @@
 | 10 | Comprehensive automated verification |
 | 11 | Native Android and AR |
 
-Phase 0 is complete. Phase 1 is implemented and awaits live Google sign-in and an authenticated browser walkthrough with a configured Clerk instance. Play and Live enter the navigation with their session workflows in Phases 4 and 5.
+Phases 0–2 are implemented. Studio supports Bengaluru drafts, ordered challenge authoring, player preview and immutable publication. Phase 3 adds challenge execution, verification and player progression. Play and Live enter the navigation with their session workflows in Phases 4 and 5.
 
 See the [master specification](master-specification.md) for acceptance criteria and feature requirements.

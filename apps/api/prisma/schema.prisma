@@ -1,7 +1,7 @@
 generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
-  moduleFormat = "esm"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
   importFileExtension = "js"
 }
 
@@ -15,9 +15,47 @@ enum UserRole {
 }
 
 model User {
-  id          String   @id @default(uuid()) @db.Uuid
-  clerkUserId String   @unique
+  id          String       @id @default(uuid()) @db.Uuid
+  clerkUserId String       @unique
   displayName String?
-  role        UserRole @default(MEMBER)
-  createdAt   DateTime @default(now())
+  role        UserRole     @default(MEMBER)
+  createdAt   DateTime     @default(now())
+  experiences Experience[]
+}
+
+model City {
+  id          String       @id @default(uuid()) @db.Uuid
+  slug        String       @unique
+  name        String
+  countryCode String       @db.Char(2)
+  timeZone    String
+  latitude    Float
+  longitude   Float
+  enabled     Boolean      @default(true)
+  experiences Experience[]
+}
+
+model Experience {
+  id               String              @id @default(uuid()) @db.Uuid
+  ownerId          String              @db.Uuid
+  cityId           String              @db.Uuid
+  draft            Json
+  revision         Int                 @default(1)
+  publishedVersion Int                 @default(0)
+  updatedAt        DateTime            @updatedAt
+  owner            User                @relation(fields: [ownerId], references: [id])
+  city             City                @relation(fields: [cityId], references: [id])
+  versions         ExperienceVersion[]
+
+  @@index([ownerId, updatedAt])
+}
+
+model ExperienceVersion {
+  experienceId String     @db.Uuid
+  number       Int
+  snapshot     Json
+  publishedAt  DateTime   @default(now())
+  experience   Experience @relation(fields: [experienceId], references: [id])
+
+  @@id([experienceId, number])
 }

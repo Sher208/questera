@@ -16,8 +16,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             signInFallbackRedirectUrl="/explore"
             signUpFallbackRedirectUrl="/explore"
             appearance={{
-              variables: { colorPrimary: '#C43850', borderRadius: '0.75rem' },
-              elements: { cardBox: 'shadow-sm' },
+              variables: { colorPrimary: '#b82f49', borderRadius: '0.75rem' },
+              elements: { cardBox: 'shadow-sm border border-line' },
             }}
           >
             {children}

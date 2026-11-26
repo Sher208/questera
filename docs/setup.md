@@ -51,7 +51,7 @@ The locked install, lint, typecheck, and build passed. The health endpoint retur
 4. In `apps/api/.env`, set `CLERK_ISSUER` to the instance’s Clerk Frontend API origin, including `https://` and omitting the trailing slash. Set `CLERK_AUTHORIZED_PARTIES=http://localhost:3000`. For multiple web origins, use comma-separated exact origins. Use the same hostname in your browser.
 5. Apply the migration using `pnpm --filter @questera/api exec prisma migrate deploy` and restart both app processes after changing their environment files. Keep the secret key and local environment files out of source control.
 
-The hosted sign-in component lives at `/sign-in`. Next.js redirects signed-out visitors there and sends the session token to NestJS from the server when the user opens Profile. NestJS checks the Clerk session, issuer and originating web app before looking up or provisioning the internal user. [Clerk request verification](https://clerk.com/docs/reference/backend/authenticate-request)
+The Clerk sign-in component lives at `/sign-in`. Next.js redirects signed-out visitors there and sends the session token to NestJS from the server when the user opens Profile. NestJS checks the Clerk session, issuer and originating web app before looking up or provisioning the internal user. [Clerk request verification](https://clerk.com/docs/reference/backend/authenticate-request)
 
 For production, create a Clerk production instance, configure the app domain and Clerk DNS records, and use its matching keys and issuer. Set the authorized parties to the deployed HTTPS web origins. Enable custom Google credentials using a Google OAuth web client and register the exact redirect URI shown in Clerk. Set the production publishable key before building Next.js. [Clerk Google production setup](https://clerk.com/docs/guides/configure/auth-strategies/social-connections/google)
 
@@ -78,3 +78,33 @@ docker compose exec -T db psql -U questera -d questera -c 'SELECT id, role FROM 
 The SDKs are pinned to Clerk Next.js 7.10.10 and Clerk Backend 3.33.1. Their peer and engine ranges cover this workspace’s Next.js 16, React 19 and Node 24 versions. pnpm recorded version-specific release-age exceptions for the Clerk packages resolved during the install.
 
 The frozen install, lint, typecheck and build passed. The built apps redirected signed-out requests for Explore, Studio, Profile, Play, Live and an invitation path. The public status page reported a healthy API and database. NestJS returned 401 for missing or malformed authorization headers. PostgreSQL reported the migration as current and assigned `MEMBER` to an insert that was rolled back. Live Google sign-in, successful Clerk token verification and the authenticated desktop and mobile walkthrough remain pending until a Clerk instance is configured.
+
+Clerk SDK telemetry is optional. To disable it in the web app, set `NEXT_PUBLIC_CLERK_TELEMETRY_DISABLED=1` in `apps/web/.env.local` and restart Next.js. [Clerk telemetry](https://clerk.com/docs/telemetry)
+
+## Phase 2 Studio verification
+
+Apply migrations with `pnpm --filter @questera/api exec prisma migrate deploy`. The Studio migration seeds Bengaluru with the `Asia/Kolkata` time zone. Studio uses the same Clerk, PostgreSQL and API settings as Profile.
+
+1. Sign in and open `/studio`. Start an experience and save an incomplete draft. Return to Your experiences, reload Studio and reopen the draft from its card.
+2. Try to publish from Preview before filling the required fields. Confirm the wizard displays validation errors.
+3. Fill Basics, Location, Story and Play details. Add a story card and a multiple-choice challenge with two choices and a private correct choice. Reorder the challenges and confirm Preview displays the new order and player-facing choices.
+4. Publish version 1. Edit and save the draft, then inspect PostgreSQL to verify the publication snapshot retained its original title and challenge order. Publish again to create version 2.
+5. Open the same draft in two tabs. Save in the first tab and confirm that saving in the second tab returns a revision conflict. Use a second signed-in account to confirm the first account’s drafts stay private.
+6. At a mobile viewport width of 375 px, confirm the experience library and editor fit without horizontal scrolling. Verify that Next sends keyboard focus to the new step heading. Request `GET /api/v1/studio` and `POST /api/v1/studio` without a session and expect HTTP 401 for both. Run lint, typecheck and build from the repository root.
+
+```bash
+docker compose exec -T db psql -U questera -d questera <<'SQL'
+SELECT e.id, e.revision, e.draft->>'title' AS draft_title,
+       v.number, v.snapshot->>'title' AS published_title
+FROM "Experience" e JOIN "ExperienceVersion" v ON v."experienceId" = e.id
+ORDER BY e.id, v.number;
+SQL
+```
+
+Phase 2 verification used Chrome DevTools MCP with an existing Clerk session. Chrome confirmed draft save and reload, incomplete publication validation, challenge reordering, the player preview and publication of versions 1 and 2, including publication at 375 px. A clean browser context redirected to sign-in. PostgreSQL preserved the version 1 snapshot after the draft title changed. A loopback API fixture with two local identities verified owner isolation and concurrent publication conflicts, and signed-out API requests returned HTTP 401.
+
+Lint, typecheck, and the NestJS build passed. The web production build passed with `pnpm --filter @questera/web exec next build --webpack`. Turbopack’s CSS worker could not bind a local port in the verification environment. A fresh Google OAuth exchange was outside this walkthrough.
+
+### Site-wide visual verification
+
+With the web app and API running, use a signed-in browser to visit Explore, My Hunts, Studio and Leaderboard. Open the avatar menu and select Manage account. Check that the current link is highlighted, Explore links to Studio, and Manage account opens the Account page with personal details, sign-in information, active devices and the capabilities returned by the API. Open Edit name and cancel to verify the form without changing the signed-in identity. At 320 px and 375 px, confirm the bottom navigation and page content fit without horizontal scrolling. At 768 px, confirm the navigation moves into the header and all four navigation destinations and the account menu remain visible. Use a clean browser context to open `/studio` and check the sign-in redirect and form. Visit `/status` for the development health panel and an unknown URL for the recovery link.

@@ -5,8 +5,10 @@ import { DatabaseService } from './database.service.js';
 import { HealthController } from './health.controller.js';
 import { ProfileController } from './profile.controller.js';
 import { SessionService } from './session.service.js';
+import { ProfileService } from './profile.service.js';
+import { StudioController } from './studio.controller.js';
 
-@Module({ controllers: [HealthController, ProfileController], providers: [DatabaseService, SessionService] })
+@Module({ controllers: [HealthController, ProfileController, StudioController], providers: [DatabaseService, SessionService, ProfileService] })
 class AppModule {}
 
 async function bootstrap() {

@@ -1,13 +1,14 @@
 @import "tailwindcss";
 
 @theme {
-  --color-accent: #c43850;
-  --color-accent-pressed: #a92d43;
-  --color-ink: #222222;
-  --color-muted: #595959;
-  --color-surface: #f7f7f5;
-  --color-line: #e5e5e2;
-  --radius-card: 1rem;
+  --color-accent: #b82f49;
+  --color-accent-pressed: #9b253c;
+  --color-ink: #242424;
+  --color-muted: #68635f;
+  --color-surface: #fcf6f3;
+  --color-blush: #fbf0ee;
+  --color-line: #e8e2df;
+  --radius-card: 1.125rem;
 }
 
 @layer base {
@@ -22,34 +23,230 @@
 
 @layer components {
   .brand {
-    @apply text-2xl font-bold tracking-tight text-accent;
+    @apply inline-flex w-fit items-center gap-1.5 text-2xl font-bold tracking-tight text-accent;
+  }
+
+  .brand svg {
+    @apply size-7;
   }
 
   .shell {
     @apply mx-auto max-w-6xl px-5 md:px-8;
   }
 
+  .site-header {
+    @apply border-b border-line bg-white;
+  }
+
+  .header-inner {
+    @apply flex h-16 items-center justify-between gap-3 md:h-[4.5rem];
+  }
+
+  .header-controls {
+    @apply flex h-full items-center;
+  }
+
+  .app-main {
+    padding-top: 2.5rem;
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+
   .panel {
-    @apply rounded-card border border-line bg-white p-6;
+    @apply rounded-card border border-line bg-white p-6 sm:p-8;
+    box-shadow: 0 10px 30px -24px #39211e66;
+  }
+
+  .button,
+  .button-secondary {
+    @apply inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-xl border px-4 py-2 text-center text-sm font-semibold;
   }
 
   .button {
-    @apply rounded-lg bg-accent px-4 py-2 font-semibold text-white hover:bg-accent-pressed;
+    @apply border-transparent bg-accent text-white hover:bg-accent-pressed;
+  }
+
+  .button-secondary {
+    @apply border-line bg-white text-ink hover:border-[#b6a9a3] hover:bg-surface;
+  }
+
+  :is(.button, .button-secondary):disabled {
+    @apply cursor-not-allowed opacity-55;
+  }
+
+  .page-heading {
+    @apply mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 md:mb-9;
+  }
+
+  .page-heading-actions {
+    @apply justify-between;
+  }
+
+  .page-heading h1 {
+    font-size: clamp(2rem, 4.5vw, 3.125rem);
+    font-weight: 650;
+    line-height: 1.08;
+    letter-spacing: -.06em;
+    overflow-wrap: anywhere;
+  }
+
+  .page-heading p {
+    @apply mt-2.5 text-muted;
   }
 
   .navigation {
-    @apply fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white
-      md:static md:flex md:gap-1 md:border-0;
+    @apply fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-white;
     padding-bottom: env(safe-area-inset-bottom);
+    box-shadow: 0 -4px 18px #36251f0b;
   }
 
   .nav-link {
-    @apply flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2
-      text-center text-[11px] font-medium leading-tight text-muted hover:bg-surface
-      md:min-h-10 md:px-3 md:text-sm;
+    @apply relative flex min-h-15 min-w-0 flex-col items-center justify-center gap-1 text-center
+      font-medium text-muted hover:text-ink;
+    font-size: clamp(.625rem, 2.7vw, .6875rem);
+    line-height: 1.15;
+  }
+
+  .nav-link:focus-visible {
+    outline-offset: -4px;
+  }
+
+  .nav-waypoint {
+    @apply grid size-5 shrink-0 place-items-center;
+  }
+
+  .nav-waypoint svg {
+    @apply size-full;
   }
 
   .nav-link[aria-current="page"] {
-    @apply font-semibold text-accent md:bg-surface;
+    @apply font-semibold text-accent;
+  }
+
+  .nav-link[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 1.25rem;
+    height: 2px;
+    border-radius: 0 0 2px 2px;
+    background: var(--color-accent);
+  }
+
+  @media (min-width: 48rem) {
+    .app-main {
+      padding-block: 3.5rem;
+    }
+
+    .header-controls {
+      gap: 1rem;
+    }
+
+    .header-account {
+      padding-inline-start: .875rem;
+      border-inline-start: 1px solid var(--color-line);
+    }
+
+    .navigation {
+      position: static;
+      display: flex;
+      align-self: stretch;
+      gap: clamp(.75rem, 2vw, 1.75rem);
+      padding: 0;
+      border: 0;
+      box-shadow: none;
+    }
+
+    .nav-link {
+      min-height: 0;
+      font-size: .875rem;
+      white-space: nowrap;
+    }
+
+    .nav-waypoint {
+      display: none;
+    }
+
+    .nav-link[aria-current="page"] {
+      color: var(--color-ink);
+    }
+
+    .nav-link[aria-current="page"]::after {
+      top: auto;
+      bottom: -1px;
+      width: 100%;
+      border-radius: 2px 2px 0 0;
+    }
+  }
+
+  .travel-feature {
+    @apply grid overflow-hidden rounded-3xl border border-line bg-surface md:grid-cols-[minmax(0,.86fr)_minmax(0,1fr)];
+    box-shadow: 0 12px 36px -30px #39211e5c;
+  }
+
+  .travel-feature-copy {
+    align-self: center;
+    padding: clamp(1.75rem, 5vw, 4rem);
+  }
+
+  .travel-feature-copy h2 {
+    max-width: 14ch;
+    font-size: clamp(2rem, 4.1vw, 3.5rem);
+    font-weight: 650;
+    line-height: 1.055;
+    letter-spacing: -.058em;
+    text-wrap: balance;
+  }
+
+  .travel-feature-copy p {
+    @apply mt-4 mb-6 max-w-[36ch] leading-relaxed text-muted;
+  }
+
+  .destination-photo {
+    @apply relative row-start-1 aspect-video overflow-hidden bg-surface md:row-auto md:aspect-auto md:min-h-[22rem];
+  }
+
+  .destination-photo img {
+    object-fit: cover;
+    object-position: 58% center;
+  }
+
+  .destination-photo figcaption {
+    @apply absolute right-4 bottom-4 rounded-full bg-[#fffdf6] px-3 py-1.5 text-xs font-semibold text-ink;
+  }
+
+  .empty-panel {
+    @apply flex max-w-2xl flex-col items-start gap-3 bg-surface;
+  }
+
+  .empty-panel h2 {
+    @apply text-2xl font-semibold tracking-tight;
+  }
+
+  .empty-panel p {
+    @apply max-w-md leading-relaxed text-muted;
+  }
+
+  .empty-icon {
+    @apply mb-2 grid size-12 place-items-center rounded-2xl bg-white text-accent;
+  }
+
+  .public-header {
+    @apply flex min-h-16 items-center justify-between gap-4 py-3 md:min-h-20;
+  }
+
+  .sign-in-layout {
+    @apply mx-auto grid max-w-6xl items-stretch gap-8 px-4 py-8 sm:px-8 md:grid-cols-2 md:py-12 lg:gap-12;
+  }
+
+  .sign-in-layout .destination-photo {
+    @apply hidden min-h-[33rem] rounded-3xl md:block;
+  }
+
+  .sign-in-form {
+    @apply grid min-w-0 place-items-center;
+  }
+
+  .sign-in-form .cl-rootBox {
+    @apply max-w-full;
   }
 }

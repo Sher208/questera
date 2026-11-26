@@ -1,49 +1,38 @@
 import { auth } from '@clerk/nextjs/server';
-import { profileResponseSchema } from '@questera/contracts';
-import { notFound } from 'next/navigation';
+import Link from 'next/link';
+import { notFound, redirect } from 'next/navigation';
+import { clerkConfigured } from '../../../auth-config';
+import { TravelFeature } from '../../travel-feature';
 import { sections } from '../sections';
-
-async function Profile() {
-  const { getToken } = await auth();
-  const token = await getToken();
-  if (!token) throw new Error('No active Clerk session.');
-
-  const baseUrl = process.env.API_BASE_URL ?? 'http://127.0.0.1:3001';
-  const response = await fetch(new URL('/api/v1/me', baseUrl), {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: 'no-store',
-    signal: AbortSignal.timeout(5000),
-  });
-  if (!response.ok) throw new Error(`Profile request failed (${response.status}).`);
-  const profile = profileResponseSchema.parse(await response.json());
-
-  return (
-    <section className="panel max-w-lg">
-      <h2 className="text-lg font-semibold">{profile.displayName ?? 'Questera member'}</h2>
-      <dl className="mt-4 grid gap-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-          <dt className="text-muted">Capabilities</dt>
-          <dd>{[
-            profile.capabilities.play && 'Player',
-            profile.capabilities.host && 'Gamemaster',
-            profile.capabilities.moderate && 'Administrator',
-          ].filter(Boolean).join(', ')}</dd>
-        </div>
-      </dl>
-    </section>
-  );
-}
 
 export default async function SectionPage({ params }: { params: Promise<{ section: string }> }) {
   const { section } = await params;
   const destination = sections.find(({ slug }) => slug === section);
   if (!destination) notFound();
+  if (!clerkConfigured) redirect('/sign-in');
+  const session = await auth();
+  if (!session.isAuthenticated) return session.redirectToSignIn();
 
   return (
     <>
-      <h1 className="text-4xl font-semibold tracking-tight md:text-5xl">{destination.name}</h1>
-      <p className="mb-8 mt-3 text-muted">{destination.description}</p>
-      {section === 'profile' && <Profile />}
+      <header className="page-heading"><h1>{destination.name}</h1></header>
+      {section === 'explore' ? (
+        <TravelFeature title="Explore your city">
+          <p>Public hunts will appear here when sessions open. You can create an adventure in Studio today.</p>
+          <Link className="button" href="/studio">Open Studio <span aria-hidden="true">→</span></Link>
+        </TravelFeature>
+      ) : (
+        <section className="panel empty-panel">
+          <span className="empty-icon">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="size-6">
+              <path d={destination.icon} />
+            </svg>
+          </span>
+          <h2>{section === 'my-hunts' ? 'No hunts yet' : 'No rankings yet'}</h2>
+          <p>{destination.description}</p>
+          <Link className="button-secondary mt-2" href="/explore">Explore Questera</Link>
+        </section>
+      )}
     </>
   );
 }
