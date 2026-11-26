@@ -1,0 +1,1 @@
+{"compilerOptions":{"strict":true,"target":"ES2022","module":"Node16","declaration":true,"rootDir":"src","outDir":"dist","skipLibCheck":true},"include":["src"]}

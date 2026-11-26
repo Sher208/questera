@@ -1,0 +1,13 @@
+{
+  "name": "questera",
+  "private": true,
+  "packageManager": "pnpm@12.23.0",
+  "engines": {"node": ">=24.11 <25"},
+  "scripts": {
+    "prepare:workspace": "pnpm --filter @questera/contracts build && pnpm --filter @questera/api db:generate",
+    "dev": "pnpm prepare:workspace && pnpm -r --parallel --if-present dev",
+    "lint": "pnpm prepare:workspace && pnpm -r lint",
+    "typecheck": "pnpm prepare:workspace && pnpm -r typecheck",
+    "build": "pnpm prepare:workspace && pnpm --filter './apps/*' -r build"
+  }
+}

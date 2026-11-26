@@ -1,0 +1,19 @@
+name: questera-foundation
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: questera
+      POSTGRES_USER: questera
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "questera", "-d", "questera"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+volumes:
+  postgres-data:
