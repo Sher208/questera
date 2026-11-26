@@ -56,6 +56,47 @@
     box-shadow: 0 10px 30px -24px #39211e66;
   }
 
+  .section-panel {
+    @apply min-w-0 overflow-hidden rounded-card border border-line bg-white;
+  }
+
+  .section-panel-heading {
+    @apply border-b border-line px-4 py-4 text-lg font-semibold wrap-break-word sm:px-6;
+  }
+
+  .section-body,
+  .section-empty {
+    @apply px-4 py-4 sm:px-6;
+  }
+
+  .section-empty {
+    @apply text-sm text-muted;
+  }
+
+  .hunt-progress {
+    @apply block h-1.5 w-full overflow-hidden rounded-full bg-blush;
+  }
+
+  .hunt-progress::-webkit-progress-bar {
+    @apply bg-blush;
+  }
+
+  .hunt-progress::-webkit-progress-value {
+    @apply bg-accent;
+  }
+
+  .hunt-progress::-moz-progress-bar {
+    @apply bg-accent;
+  }
+
+  .hunt-feedback {
+    @apply rounded-xl bg-blush p-3 text-sm text-accent;
+  }
+
+  .form-field {
+    @apply w-full rounded-xl border border-line bg-white p-3;
+  }
+
   .button,
   .button-secondary {
     @apply inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-xl border px-4 py-2 text-center text-sm font-semibold;

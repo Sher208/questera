@@ -2,3 +2,5 @@ export * from './health';
 export * from './profile';
 
 export * from './experience.js';
+
+export * from './scheduled-session.js';

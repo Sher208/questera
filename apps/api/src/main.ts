@@ -7,8 +7,11 @@ import { ProfileController } from './profile.controller.js';
 import { SessionService } from './session.service.js';
 import { ProfileService } from './profile.service.js';
 import { StudioController } from './studio.controller.js';
+import { ChallengeController } from './challenge.controller.js';
+import { PhotoStorageService } from './photo-storage.service.js';
+import { ScheduledSessionController } from './scheduled-session.controller.js';
 
-@Module({ controllers: [HealthController, ProfileController, StudioController], providers: [DatabaseService, SessionService, ProfileService] })
+@Module({ controllers: [HealthController, ProfileController, StudioController, ChallengeController, ScheduledSessionController], providers: [DatabaseService, SessionService, ProfileService, PhotoStorageService] })
 class AppModule {}
 
 async function bootstrap() {

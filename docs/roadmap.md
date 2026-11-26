@@ -7,9 +7,9 @@
 | 2 | Cities, experience drafts, authoring wizard, preview, immutable publication |
 | 3 | Five initial challenge types, verification, private configuration, sequential progression |
 | 4 | Scheduled public/private sessions, registration, capacity, mobile solo play, completion |
-| 5 | Private photo uploads, live review, polling, first real-world playable experience |
+| 5 | Private photo uploads, SSE for live review and player status, first real-world playable experience |
 | 6 | Maps, browser geolocation, GPS verification, Pixel 8 field testing |
-| 7 | Teams, competition policies, rankings and moderation |
+| 7 | Teams, live team progress, competition policies, per-session rankings and moderation |
 | 8 | Advanced progression, hints, retries, optionality and branching |
 | 9 | PWA, field testing, production deployment and monitoring |
 | 10 | Comprehensive automated verification |
@@ -18,3 +18,9 @@
 Phases 0–2 are implemented. Studio supports Bengaluru drafts, ordered challenge authoring, player preview and immutable publication. Phase 3 adds challenge execution, verification and player progression. Play and Live enter the navigation with their session workflows in Phases 4 and 5.
 
 See the [master specification](master-specification.md) for acceptance criteria and feature requirements.
+
+Phase 3 is in progress. The owner-only playtest API supports story acknowledgements, text and numeric answers, multiple choice, manual decisions and transactional progression. Photo submissions use the Phase 5 media workflow.
+
+Phase 4 includes the scheduling API, public discovery and registration in Explore, and the My Hunts and Play flows for registered players. Host scheduling still uses the API. Database-backed and mobile walkthrough verification are pending.
+
+Phase 5 adds private S3 photo evidence, a host-only Live dashboard, manual decisions and SSE for player and host updates. The [Cubbon Park hunt](hidden-secrets-of-bengaluru.md) is ready to author in Studio. S3 configuration and the two-account field walkthrough remain pending.

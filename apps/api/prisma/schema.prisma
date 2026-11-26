@@ -21,6 +21,9 @@ model User {
   role        UserRole     @default(MEMBER)
   createdAt   DateTime     @default(now())
   experiences Experience[]
+  challengeRuns ChallengeRun[]
+  hostedSessions GameSession[]
+  registrations SessionRegistration[]
 }
 
 model City {
@@ -57,5 +60,101 @@ model ExperienceVersion {
   publishedAt  DateTime   @default(now())
   experience   Experience @relation(fields: [experienceId], references: [id])
 
+  challengeRuns ChallengeRun[]
+  sessions GameSession[]
+
   @@id([experienceId, number])
+}
+
+model ChallengeRun {
+  sessionId     String?            @db.Uuid
+  id            String             @id @default(uuid()) @db.Uuid
+  experienceId  String             @db.Uuid
+  versionNumber Int
+  playerId      String             @db.Uuid
+  position      Int                @default(0)
+  version       ExperienceVersion  @relation(fields: [experienceId, versionNumber], references: [experienceId, number])
+  player        User               @relation(fields: [playerId], references: [id])
+  attempts      ChallengeAttempt[]
+
+  registration  SessionRegistration? @relation(fields: [sessionId, playerId], references: [sessionId, playerId], onDelete: Restrict)
+
+  @@unique([sessionId, playerId])
+}
+
+enum ChallengeAttemptStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model ChallengeAttempt {
+  runId       String                 @db.Uuid
+  id          String                 @db.Uuid
+  challengeId String                 @db.Uuid
+  answer      String?
+  status      ChallengeAttemptStatus
+  createdAt   DateTime @default(now())
+  reviewedAt  DateTime?
+  feedback    String?
+  photo       PhotoEvidence?
+  run         ChallengeRun           @relation(fields: [runId], references: [id])
+
+  @@id([runId, id])
+}
+
+enum SessionVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+model GameSession {
+  id               String                @id @default(uuid()) @db.Uuid
+  experienceId     String                @db.Uuid
+  versionNumber    Int
+  hostId           String                @db.Uuid
+  visibility       SessionVisibility
+  inviteDigest     String?
+  startsAt         DateTime
+  endsAt           DateTime
+  capacity         Int
+  allowLateEntry   Boolean
+  version          ExperienceVersion     @relation(fields: [experienceId, versionNumber], references: [experienceId, number])
+  host             User                  @relation(fields: [hostId], references: [id])
+  registrations    SessionRegistration[]
+  referencePhotos  SessionReferencePhoto[]
+
+  @@index([visibility, startsAt, id])
+}
+
+model SessionRegistration {
+  sessionId    String      @db.Uuid
+  playerId     String      @db.Uuid
+  registeredAt DateTime    @default(now())
+  session      GameSession @relation(fields: [sessionId], references: [id])
+  player       User        @relation(fields: [playerId], references: [id])
+
+  run          ChallengeRun?
+
+  @@id([sessionId, playerId])
+}
+
+model PhotoEvidence {
+  runId     String @db.Uuid
+  attemptId String @db.Uuid
+  objectKey String @unique
+  digest    String
+  byteSize  Int
+  attempt   ChallengeAttempt @relation(fields: [runId, attemptId], references: [runId, id], onDelete: Restrict, map: "PhotoEvidence_attempt_fkey")
+
+  @@id([runId, attemptId])
+}
+
+model SessionReferencePhoto {
+  sessionId   String @db.Uuid
+  challengeId String @db.Uuid
+  objectKey   String @unique
+  session     GameSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+
+  @@id([sessionId, challengeId])
 }

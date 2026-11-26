@@ -107,4 +107,62 @@ Lint, typecheck, and the NestJS build passed. The web production build passed wi
 
 ### Site-wide visual verification
 
-With the web app and API running, use a signed-in browser to visit Explore, My Hunts, Studio and Leaderboard. Open the avatar menu and select Manage account. Check that the current link is highlighted, Explore links to Studio, and Manage account opens the Account page with personal details, sign-in information, active devices and the capabilities returned by the API. Open Edit name and cancel to verify the form without changing the signed-in identity. At 320 px and 375 px, confirm the bottom navigation and page content fit without horizontal scrolling. At 768 px, confirm the navigation moves into the header and all four navigation destinations and the account menu remain visible. Use a clean browser context to open `/studio` and check the sign-in redirect and form. Visit `/status` for the development health panel and an unknown URL for the recovery link.
+With the web app and API running, use a signed-in browser to visit Explore, My Hunts, Studio and Live. Open the avatar menu and select Manage account. Check that the current link is highlighted, the Studio link opens the experience library, and Manage account opens the Account page with personal details, sign-in information, active devices and the capabilities returned by the API. Open Edit name and cancel to verify the form without changing the signed-in identity. At 320 px and 375 px, confirm the bottom navigation and page content fit without horizontal scrolling. At 768 px, confirm the navigation moves into the header and all four navigation destinations and the account menu remain visible. Use a clean browser context to open `/studio` and check the sign-in redirect and form. Visit `/status` for the development health panel and an unknown URL for the recovery link.
+
+### Challenge engine playtest API
+
+Apply migrations with `pnpm --filter @questera/api exec prisma migrate deploy` and start the apps with `pnpm dev`. In Studio, publish an experience with a story card, an automatic text challenge, and a manual text challenge in that order. Use the signed-in owner's Clerk session token as a bearer token for these requests against `http://127.0.0.1:3001/api/v1`.
+
+1. Send `POST /challenge-runs` with `{"experienceId":"<experience UUID>"}`. Repeat the request and confirm it returns the same run ID for the published version.
+2. Send `GET /challenge-runs/<runId>`. Confirm it returns the story card and omits future challenges, accepted answers, and private criteria.
+3. Send `POST /challenge-runs/<runId>/attempts` with `{"id":"<new UUID>","challengeId":"<story UUID>"}`. Repeat the same request and confirm progress advances once. Use a fresh attempt ID for each new answer.
+4. Submit a wrong answer and then a correct answer for the text challenge by adding an `answer` string to the attempt body. Confirm the wrong answer leaves the current challenge active.
+5. Submit the manual challenge and confirm progress stays at that challenge until a review is recorded. Send `POST /challenge-runs/<runId>/attempts/<attemptId>/review` with `{"approved":true}`. Repeat it and confirm the run stays complete.
+6. Use a second account to check that the original run and experience cannot be accessed through the playtest API. Use the photo workflow below for photo attempts. The JSON answer endpoint rejects photo challenges.
+
+Run `pnpm lint`, `pnpm typecheck` and `pnpm build` for workspace checks.
+
+### Scheduled sessions API
+
+Apply migrations with `pnpm --filter @questera/api exec prisma migrate deploy`. With the API running, use Clerk bearer tokens and the `http://127.0.0.1:3001/api/v1` base URL.
+
+1. Publish an experience in Studio. As its owner, send `POST /sessions` with `experienceId`, `visibility` (`PUBLIC` or `PRIVATE`), offset-aware `startsAt` and `endsAt`, a positive integer `capacity`, and boolean `allowLateEntry`. Try the same request with a non-owner account and expect 404.
+2. Create one public and one private session. Check `GET /sessions` returns only the public session, with its available seat count and no private challenge data. Pass `?after=<nextCursor>` when a cursor is returned.
+3. For a private session, save the returned invitation code and share it with intended participants. Send `POST /sessions/<id>/registrations` with `{"inviteCode":"<code>"}`. A missing or incorrect code should return 404. Use `{}` for public registration.
+4. For a one-seat session, send simultaneous registration requests from two accounts. Expect one success and one 409. Repeat the successful request and confirm it returns the original registration. Verify that new registration closes at kickoff unless late entry is enabled, and closes at the ending time in either case.
+5. Republish the experience and verify that the existing session still uses the original published snapshot.
+
+Run `pnpm lint`, `pnpm typecheck`, and `pnpm build` after changes.
+
+### Explore, My Hunts and Play walkthrough
+
+1. Apply migrations and start the apps. Schedule a public solo session using the API above and use a published experience with a story card and an automatic text challenge.
+2. In Explore, register as a separate signed-in player. Confirm the hunt appears in My Hunts and cannot be started before kickoff. For a private session use the session ID and invitation code in the private hunt form.
+3. At kickoff, reload My Hunts and select Start hunt. Acknowledge the story, submit a wrong answer, then submit the correct answer. Confirm the completion count, reload the page and open the result again from My Hunts.
+4. Register in a second session for the same published version. Confirm that session starts at its first challenge. Try opening either run as an unrelated account and expect a 404.
+5. After closing, confirm saved results remain readable and new attempts return 409. For a manual challenge, submit before closing and use the host account to review via the challenge-run endpoint. Confirm the player can refresh to see the decision and that a non-host cannot review.
+
+### Phase 5 private photo storage
+
+1. In Amazon S3, create a dedicated bucket in the chosen AWS region. Enable Block Public Access and Bucket owner enforced object ownership. Use default SSE-S3 encryption and keep versioning disabled for this bucket.
+2. Give the API's AWS role or local AWS profile only `s3:PutObject` and `s3:GetObject` on `arn:aws:s3:::YOUR_BUCKET/evidence/*`. Use the SDK's default credential chain. A local profile can be selected with `AWS_PROFILE`. In deployment, use the workload role. Browser requests use the same-origin web application, so the bucket needs no CORS rule.
+3. Add `AWS_REGION` and `PHOTO_BUCKET` to `apps/api/.env`, then restart the API. Apply the migrations with `pnpm --filter @questera/api exec prisma migrate deploy`. The API returns 503 for photo uploads when storage is unconfigured.
+4. Set an S3 lifecycle rule to expire objects under `evidence/` 30 days after upload. This includes evidence, replaced references and unlinked objects left after a failed database commit. Schedule field sessions and review within that window, and refresh reference photos for later play. A bucket operator can delete an object sooner using privileged AWS access. The application retains attempt outcomes, review feedback and the media metadata after evidence expires. Expired objects return 404 through the authenticated media endpoint.
+
+The API accepts JPEG, PNG and WebP files up to 8 MiB and 40 megapixels. It validates the declared format against the bytes, decodes and re-encodes the image, applies orientation, removes metadata and stores a JPEG capped at 2,048 pixels on either side. Evidence access uses the authenticated API, with no public URLs. [AWS SDK S3 examples](https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/javascript_s3_code_examples.html)
+
+### Phase 5 walkthrough
+
+1. Prepare [The Hidden Secrets of Bengaluru](hidden-secrets-of-bengaluru.md) in Studio and schedule it. Open the hosted session in Live. Upload a reference photo and confirm that another account cannot open its media URL.
+2. As a separate registered player on a phone, start at kickoff. Select or take a photo, preview and replace it, submit it, and check the upload progress and waiting state. A corrupt file or mismatched format should fail before creating an attempt.
+3. Check the pending submission in Live and open the evidence. Reject with feedback. Confirm the player remains on the same challenge and sees the feedback. Submit another photo and approve it. Confirm the player advances once. A non-host should receive 404 when opening the dashboard, evidence or review endpoint.
+4. Disconnect and reconnect the player's browser around a decision. The active challenge should reflect the latest saved state after reconnecting. Complete the last photo challenge and confirm it advances without a manual decision.
+5. Run `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `pnpm --filter @questera/api exec prisma migrate status`.
+
+A real S3 upload and a two-account, on-site mobile walkthrough are required to verify this milestone end to end.
+
+Phase 5 local verification applied all six migrations to PostgreSQL. A loopback Nest walkthrough with temporary users and an in-memory replacement for S3 verified public discovery, capacity, kickoff, raw JPEG upload, malformed and oversized images, private reference and evidence access, idempotent upload and review, rejection feedback, SSE updates and completion. Chrome confirmed the signed-out Explore redirect. Lint, typecheck and the API build passed. The web build passed with `pnpm --filter @questera/web exec next build --webpack`; the standard Turbopack build could not bind a CSS worker port in the verification environment. The local API has no `AWS_REGION` or `PHOTO_BUCKET` configured.
+
+The signed-in Chrome walkthrough used a private one-seat event, **Cubbon Park — Chrome walkthrough**. Publish a Studio experience with a story card, an automatic text answer, and a manual text review, then schedule it as private with the session API. The Chrome run confirmed rejection of an incorrect invitation code, registration with the valid code, story progression, incorrect and correct answers, and Live rejection feedback followed by resubmission and approval. The player and Live tabs updated without manual reloads, and My Hunts showed the saved result at a 375 px mobile viewport without horizontal overflow. One Clerk account acted as host and player in separate tabs. Real photo upload and cross-account access remain outside this browser walkthrough.
+
+To check shared page styling, open Live, a hosted session, Explore, My Hunts and a saved Play result using the signed-in Chrome walkthrough account. Confirm that the headings and bordered panels match across these pages. In the hosted session, check the review count, player progress and activity on desktop and at 375 px. The review queue should appear first in the single-column mobile layout. Main navigation has four destinations. Competitive standings are planned for Live and hunt results in Phase 7.

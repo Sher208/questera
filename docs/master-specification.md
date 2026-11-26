@@ -261,10 +261,11 @@ Create the following major functional areas within one Next.js application.
 - Monitor player and team progress.
 - View provisional standings.
 
-### Leaderboard
+### Competitive session standings
 
-- City-specific rankings.
-- Player achievements and finalized results.
+- Hosts see provisional standings in Live.
+- Eligible players see finalized standings in their hunt results.
+- Rankings use the participants, rules and outcomes of the scheduled session.
 
 ### Profile
 
@@ -735,9 +736,13 @@ Features:
 
 Approval should automatically unlock the next eligible challenge through the progression engine.
 
-Initially use reasonable API polling for submission status and live updates.
+At kickoff, load the session roster, each participant's current challenge and completion count, and the pending review queue. Include each team's shared progress when team play is available.
 
-Do not introduce WebSockets, Redis or event infrastructure unless polling becomes insufficient.
+Record finalized photo submissions in PostgreSQL after validating the private upload. After the transaction commits, send an SSE update to the authorized Gamemaster dashboard so the submission appears in the review queue and session activity log. Retrieve the photo separately through authorized private media access.
+
+Send approval and rejection actions through authenticated HTTP requests. After the decision commits, notify the affected player or team over SSE and refresh the Gamemaster's view. Approval advances progress. Rejection keeps the current challenge active and shows the reviewer's feedback.
+
+Scope streams to the session and viewer's permissions. Load a fresh authorized snapshot when connecting or reconnecting so missed events cannot leave either view stale.
 
 Ensure the interface clearly communicates when a player is waiting for review.
 
@@ -927,7 +932,7 @@ Acceptance criteria:
 - Implement photo capture and upload.
 - Implement review queue.
 - Implement approval and rejection.
-- Implement polling and submission status updates.
+- Implement SSE for the Gamemaster dashboard and player submission status, including snapshot refresh on reconnect.
 - Complete the first real-world playable experience.
 
 ### Phase 6 — GPS extension
@@ -942,10 +947,9 @@ Acceptance criteria:
 ### Phase 7 — Competition and multiplayer
 
 - Implement team invitations.
-- Implement shared progression.
+- Implement shared progression and show each team’s progress and pending submissions on the Gamemaster dashboard.
 - Implement competition policies.
-- Implement points and rankings.
-- Implement leaderboards.
+- Implement points and standings for each competitive session.
 - Implement administrative moderation.
 
 ### Phase 8 — Advanced challenge engine
@@ -1001,7 +1005,7 @@ Native AR experimentation may happen independently before this phase if explicit
 
 ## 23. First playable experience
 
-Use the following illustrative experience to validate the platform.
+Use the following experience to validate the platform. See the [Cubbon Park host notes](hidden-secrets-of-bengaluru.md) for the challenge copy and review criteria.
 
 Title: The Hidden Secrets of Bengaluru.
 

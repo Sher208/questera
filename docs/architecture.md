@@ -23,3 +23,21 @@ Studio’s author-only preview uses a projection that omits expected answers, to
 Public and authenticated routes share the Questera wordmark, typography, palette, buttons and panel styles in the web app. Explore and Studio share a destination feature, and sign-in uses the same destination artwork beside the Clerk form on desktop. Studio keeps its editor and experience card styles local to that route.
 
 The authenticated avatar menu opens `/profile` for account management. Questera renders the account UI using the signed-in Clerk user and session resources. Clerk handles name updates and device sign-out. The page loads Questera capabilities independently from `GET /api/v1/me`.
+
+### Challenge engine
+
+The Phase 3 playtest API lets the experience owner start a private run pinned to a published version. It exposes only the current challenge through the progress endpoint. Attempts use client-generated UUIDs for retries. PostgreSQL locks the run during submission and review so the attempt status and sequential progress commit together. Text matching trims whitespace and ignores case. Numeric answers use the published tolerance. Multiple-choice answers must match a published option.
+
+Playtest commands and progress reads use HTTP. Phase 5 will use authenticated HTTP for uploads, submissions and review decisions. PostgreSQL stores the submission and review state. After a commit, session-scoped SSE notifies the Gamemaster and the affected player to refresh their authorized views. The client refreshes the session snapshot on connect and reconnect. Private evidence is retrieved separately through authorized media access. Phase 7 extends the dashboard to shared team progress.
+
+### Scheduled solo sessions
+
+The scheduling API pins an owner's session to a published experience version. Public discovery exposes session details and seat counts. Private registration requires a random invitation code whose digest is stored in PostgreSQL. Registration locks the session before checking capacity and writes at most one registration per account. With late entry enabled, new registrations can continue until the closing time.
+
+Each registration can create one challenge run for its own session, even when multiple sessions use the same experience version. The API checks kickoff on first start and checks the closing time before accepting a new attempt. Saved results remain readable after closing. The session host can resolve pending manual attempts through the review API, including after closing.
+
+## Phase 5 evidence and live review
+
+The web app forwards same-origin upload and media requests to NestJS with a Clerk session token. NestJS authorizes the run or hosted session before reading image bytes. PostgreSQL binds each evidence object to a specific run and attempt. A run row lock serializes submissions, reviews and progression. S3 writes use unique object keys, and lifecycle expiration removes objects left behind by failed commits or replaced references. Gamemaster reference photos belong to a hosted session and a manual photo challenge in its pinned version.
+
+The hosted dashboard reads the roster, queue and recent activity from PostgreSQL. Player and host SSE connections authorize an initial snapshot, compare committed snapshots every 2.5 seconds and send refresh signals when state changes. The browser reloads its authorized view on each signal and initial connection. Streams reconnect periodically to renew the Clerk session token. Evidence bytes are fetched separately from the authenticated media routes.
