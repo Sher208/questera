@@ -14,3 +14,4 @@ minimumReleaseAgeExclude:
   - '@clerk/nextjs@7.10.10'
   - '@clerk/react@6.19.7'
   - '@clerk/shared@4.50.0'
+  - '@aws-sdk/client-s3@3.1178.0'
