@@ -5,3 +5,5 @@ Questera lets people create, host, discover and play real-world adventures witho
 Discovery should feel like a premium experience marketplace. Studio should let creators configure challenges through an approachable editor. Gameplay should be mobile-first and should support narrative, answers and evidence across different formats.
 
 Build the responsive web application first. Native Android will use the same backend when the responsive platform is functional.
+
+A single account can play and host. The responsive app shell starts with Explore, My Hunts, Studio, Leaderboard and Profile. Authoring, scheduled play and competition arrive in their roadmap phases.

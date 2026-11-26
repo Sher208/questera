@@ -3,8 +3,10 @@ import { Module, VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DatabaseService } from './database.service.js';
 import { HealthController } from './health.controller.js';
+import { ProfileController } from './profile.controller.js';
+import { SessionService } from './session.service.js';
 
-@Module({ controllers: [HealthController], providers: [DatabaseService] })
+@Module({ controllers: [HealthController, ProfileController], providers: [DatabaseService, SessionService] })
 class AppModule {}
 
 async function bootstrap() {

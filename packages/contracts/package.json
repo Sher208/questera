@@ -1,8 +1,8 @@
 {
   "name": "@questera/contracts",
   "private": true,
-  "main": "dist/health.js",
-  "types": "dist/health.d.ts",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "scripts": {"build":"tsc","lint":"eslint src","typecheck":"tsc --noEmit"},
   "dependencies": {"zod":"^4.0.0"},
   "devDependencies": {"typescript":"5.9.3","eslint":"9.39.4","typescript-eslint":"^8.0.0"}

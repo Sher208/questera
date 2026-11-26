@@ -1,7 +1,55 @@
 @import "tailwindcss";
 
-body {
-  background: #f7f7f5;
-  color: #222222;
-  font-family: system-ui, sans-serif;
+@theme {
+  --color-accent: #c43850;
+  --color-accent-pressed: #a92d43;
+  --color-ink: #222222;
+  --color-muted: #595959;
+  --color-surface: #f7f7f5;
+  --color-line: #e5e5e2;
+  --radius-card: 1rem;
+}
+
+@layer base {
+  body {
+    @apply bg-white font-sans text-ink antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-4 outline-accent;
+  }
+}
+
+@layer components {
+  .brand {
+    @apply text-2xl font-bold tracking-tight text-accent;
+  }
+
+  .shell {
+    @apply mx-auto max-w-6xl px-5 md:px-8;
+  }
+
+  .panel {
+    @apply rounded-card border border-line bg-white p-6;
+  }
+
+  .button {
+    @apply rounded-lg bg-accent px-4 py-2 font-semibold text-white hover:bg-accent-pressed;
+  }
+
+  .navigation {
+    @apply fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white
+      md:static md:flex md:gap-1 md:border-0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .nav-link {
+    @apply flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2
+      text-center text-[11px] font-medium leading-tight text-muted hover:bg-surface
+      md:min-h-10 md:px-3 md:text-sm;
+  }
+
+  .nav-link[aria-current="page"] {
+    @apply font-semibold text-accent md:bg-surface;
+  }
 }
