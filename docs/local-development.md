@@ -35,14 +35,6 @@ node --env-file=apps/api/.env --test apps/api/test/storage.integration.mjs
 
 ### Browse local objects
 
-To list files from the running storage container, use the built-in SeaweedFS shell:
-
-```sh
-docker compose exec -T storage weed shell -filer=localhost:8888 <<'EOF'
-fs.ls /buckets/questera
-EOF
-```
-
-For a graphical view, connect an S3 client such as Cyberduck to `http://127.0.0.1:9000` using HTTP, path-style addressing, and the same local credentials as the API. Open `questera`. The `evidence/` prefix appears after the first photo upload. [Cyberduck S3 connection profiles](https://docs.cyberduck.io/protocols/s3/)
+With the storage profile running, open `http://localhost:12535` and sign in as `admin` with the local `LOCAL_S3_SECRET_KEY` from root `.env` (`questera-dev-only` with the examples). In **File Browser**, open `buckets` and then `questera`. Photos appear under `evidence/` after the first upload. The dashboard shares the local SeaweedFS container and binds to loopback. Set `LOCAL_S3_ADMIN_PORT` if you need a different browser port. The application uses the S3 API on port `9000`.
 
 Run `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `node --test apps/api/test/infrastructure.test.mjs`. Run `node --test apps/api/test/identity.integration.mjs` with `QUESTERA_INFRA_TEST_DATABASE_URL` pointing to a disposable migrated database. This checks concurrent identity mapping, revocation and private photo ownership. Confirm the database extension via `docker compose exec db psql -U questera -c 'SELECT PostGIS_Version()'`. For an authenticated smoke test, sign in as a host and a separate player. Publish a photo challenge, submit a valid image as the player, review it as host, and open image URLs from an unrelated account and signed-out browser. Check that unauthorized accounts receive an error, and verify malformed images and repeated attempt IDs using the setup walkthrough.
