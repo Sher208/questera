@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import type { ProfileResponse } from '@questera/contracts';
 import { RuntimeConfig } from './config.js';
 import { DatabaseService } from './database.service.js';
@@ -23,6 +23,8 @@ export class ProfileService {
       where: { issuer_providerSubject: key }, include: { user: { select } },
     });
     if (existing?.revokedAt) throw new UnauthorizedException();
+    const legacy = existing?.user ? undefined : await this.legacyIdentity(this.database, identity);
+    const displayName = existing?.user || legacy?.user ? null : await this.sessions.getDisplayName(identity);
     const profile = existing?.user ?? await this.database.$transaction(async tx => {
       await this.lockIdentity(tx, identity);
       const current = await tx.userIdentity.findUnique({
@@ -38,8 +40,6 @@ export class ProfileService {
         });
         if (user) return user;
       }
-      // Only first sign-in needs the provider profile. Bound the time the transaction holds its lock.
-      const displayName = await this.sessions.getDisplayName(identity);
       return tx.user.create({ data: { displayName, identities: { create: key } }, select });
     });
 
@@ -70,11 +70,16 @@ export class ProfileService {
     await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
   }
 
-  private legacyIdentity(tx: Prisma.TransactionClient, identity: VerifiedIdentity) {
-    if (identity.issuer !== this.config.values.legacyIdentityIssuer) return undefined;
-    return tx.userIdentity.findUnique({
+  private async legacyIdentity(tx: Prisma.TransactionClient, identity: VerifiedIdentity) {
+    const configuredIssuer = this.config.values.legacyIdentityIssuer;
+    if (configuredIssuer && identity.issuer !== configuredIssuer) return undefined;
+    const legacy = await tx.userIdentity.findUnique({
       where: { issuer_providerSubject: { issuer: legacyIssuer, providerSubject: identity.subject } },
       include: { user: { select } },
     });
+    if (legacy && !configuredIssuer) {
+      throw new ServiceUnavailableException('Set LEGACY_CLERK_ISSUER before using migrated Clerk accounts.');
+    }
+    return legacy;
   }
 }

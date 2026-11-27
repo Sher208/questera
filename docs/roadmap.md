@@ -24,3 +24,7 @@ Phase 3 is in progress. The owner-only playtest API supports story acknowledgeme
 Phase 4 includes the scheduling API, public discovery and registration in Explore, and the My Hunts and Play flows for registered players. Host scheduling still uses the API. Database-backed and mobile walkthrough verification are pending.
 
 Phase 5 adds private S3 photo evidence, a host-only Live dashboard, manual decisions and SSE for player and host updates. The [Cubbon Park hunt](hidden-secrets-of-bengaluru.md) is ready to author in Studio. S3 configuration and the two-account field walkthrough remain pending.
+
+## Infrastructure rollout
+
+The repository contains portable API and web images, PostgreSQL/PostGIS and S3 integration checks, and operational runbooks. Deployment milestones still include staging provider smoke tests, a first Pi release, and an off-site recovery drill. See [deployment](deployment.md) and [backup and recovery](backup-and-recovery.md).

@@ -1,0 +1,15 @@
+.git
+**/node_modules
+**/.next
+**/dist
+**/generated
+**/.env*
+**/*.pem
+**/*.tsbuildinfo
+.agents
+.codex
+.aws
+**/*.env
+**/*.key
+**/*.crt
+**/*.dump

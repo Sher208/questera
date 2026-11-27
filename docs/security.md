@@ -1,0 +1,9 @@
+# Infrastructure security
+
+- Keep secret files out of Git and the Docker build context. Use distinct credentials in staging and production. Rotate storage, database, Clerk and GHCR credentials separately.
+- Terminate public HTTPS at Cloudflare or the replacement ingress. Keep the Pi origin, Traefik dashboard, database and storage management private. Trust forwarding headers only from known proxies. Avoid logging bearer tokens, webhook bodies, private URLs and gameplay payloads.
+- The API verifies Clerk bearer JWTs with trusted keys, checks issuer and authorized party, and checks audience when configured. If using a fixed PEM, rotate it with the issuer. Clerk remains responsible for signup and sessions. Questera roles, game permissions and ownership are assigned by internal UUID.
+- Configure Clerk to send only `user.deleted` to `POST /api/v1/webhooks/clerk` and set its signing secret. The endpoint validates the original signed body. The composite identity row makes repeated deletes idempotent. A delete before first login creates a tombstone. Ownership and historical data remain on the Questera account. Existing one-time requests may still finish while revocation is processed.
+- A legacy subject can attach to an existing user only when the verified issuer equals `LEGACY_CLERK_ISSUER`. Set it only to the original issuer. Never claim identities using email alone.
+- Keep the R2 bucket private. Object keys are not authorization. Existing request handlers authorize the user before accepting or returning photos. The backend validates size and image content, re-encodes JPEGs and sends private cache headers. Restrict runtime credentials to media objects. Use a separate credential for backup and migration.
+- Use verified database TLS, narrow database roles and no grants to browser-accessible Supabase roles. Preserve backend ownership and timing checks through all provider migrations.

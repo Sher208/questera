@@ -1,7 +1,9 @@
 name: questera-foundation
 services:
   db:
-    image: postgres:17-bookworm
+    build:
+      context: .
+      dockerfile: deploy/postgis.Dockerfile
     environment:
       POSTGRES_DB: questera
       POSTGRES_USER: questera
@@ -15,5 +17,72 @@ services:
       interval: 2s
       timeout: 3s
       retries: 15
+
+  storage:
+    profiles: [storage, app]
+    image: chrislusf/seaweedfs:4.55
+    environment:
+      AWS_ACCESS_KEY_ID: ${LOCAL_S3_ACCESS_KEY:-questera-local}
+      AWS_SECRET_ACCESS_KEY: ${LOCAL_S3_SECRET_KEY:-questera-dev-only}
+      S3_BUCKET: questera
+    ports:
+      - "127.0.0.1:${LOCAL_S3_PORT:-9000}:8333"
+    volumes:
+      - object-data:/data
+
+  migrate:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migration
+    environment:
+      DATABASE_URL: postgresql://questera:${POSTGRES_PASSWORD}@db:5432/questera
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file: ${LOCAL_API_ENV_FILE:-./apps/api/.env.example}
+    environment:
+      APP_ENV: local
+      APP_HOST: 0.0.0.0
+      APP_PORT: 3001
+      DATABASE_URL: postgresql://questera:${POSTGRES_PASSWORD}@db:5432/questera
+      DATABASE_SSL_MODE: disable
+      STORAGE_PROVIDER: s3
+      S3_ENDPOINT: http://storage:8333
+      S3_REGION: us-east-1
+      S3_BUCKET: questera
+      S3_ACCESS_KEY_ID: ${LOCAL_S3_ACCESS_KEY:-questera-local}
+      S3_SECRET_ACCESS_KEY: ${LOCAL_S3_SECRET_KEY:-questera-dev-only}
+      S3_FORCE_PATH_STYLE: "true"
+    ports:
+      - "127.0.0.1:${API_PORT:-3001}:3001"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      storage:
+        condition: service_started
+
+  web:
+    profiles: [web]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:-}
+    env_file: ${LOCAL_WEB_ENV_FILE:-./apps/web/.env.local.example}
+    environment:
+      APP_ENV: local
+      API_BASE_URL: http://api:3001
+    ports:
+      - "127.0.0.1:3000:3000"
+
 volumes:
   postgres-data:
+  object-data:

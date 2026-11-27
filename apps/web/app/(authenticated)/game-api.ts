@@ -8,7 +8,7 @@ export async function gameRequest(path: string, body?: object) {
   const session = await auth();
   const token = session.isAuthenticated ? await session.getToken() : null;
   if (!token) return session.redirectToSignIn();
-  return fetch(apiUrl(`${path}`), {
+  return fetch(apiUrl(path), {
     method: body === undefined ? 'GET' : 'POST',
     body: body === undefined ? undefined : JSON.stringify(body),
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },

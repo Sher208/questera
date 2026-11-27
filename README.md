@@ -9,4 +9,4 @@ Questera is a no-code platform for creating and playing real-world adventures. T
 | `packages/contracts` | Shared API response contracts |
 | `docs` | [Master specification](docs/master-specification.md), [vision](docs/product-vision.md), [architecture](docs/architecture.md), [roadmap](docs/roadmap.md), and [setup](docs/setup.md) |
 
-Follow the [WSL setup guide](docs/setup.md) to start, verify, and stop the stack.
+Start with [local development](docs/local-development.md) or the [WSL gameplay setup](docs/setup.md). See [infrastructure](docs/infrastructure.md) for environment variables, [deployment](docs/deployment.md) for release and rollback, and [provider migration](docs/provider-migration.md) for moving individual services.

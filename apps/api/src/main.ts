@@ -16,15 +16,25 @@ import { S3Storage } from './s3-storage.js';
 import { PhotoStorageService } from './photo-storage.service.js';
 import { ScheduledSessionController } from './scheduled-session.controller.js';
 
-@Module({ controllers: [HealthController, ProfileController, StudioController, ChallengeController, ScheduledSessionController, IdentityWebhookController], providers: [RuntimeConfig, DatabaseService, SessionService, { provide: IdentityProvider, useExisting: SessionService }, ProfileService, PhotoStorageService, { provide: ObjectStorage, useClass: S3Storage }] })
+@Module({
+  controllers: [
+    HealthController, ProfileController, StudioController, ChallengeController,
+    ScheduledSessionController, IdentityWebhookController,
+  ],
+  providers: [
+    RuntimeConfig, DatabaseService, SessionService, ProfileService, PhotoStorageService,
+    { provide: IdentityProvider, useExisting: SessionService },
+    { provide: ObjectStorage, useClass: S3Storage },
+  ],
+})
 class AppModule {}
 
 async function bootstrap() {
   const config = new RuntimeConfig();
-  const levels = ['error', 'warn', 'log', 'debug', 'verbose', 'fatal'] as const;
+  const levels = ['error', 'warn', 'log', 'debug', 'verbose'] as const;
   const limits = { error: 1, warn: 2, info: 3, debug: 5 };
   const logger = new ConsoleLogger({ json: true, logLevels: [
-    'fatal', ...levels.slice(0, limits[config.values.logLevel as keyof typeof limits]),
+    'fatal', ...levels.slice(0, limits[config.values.logLevel]),
   ] });
   const app = await NestFactory.create(AppModule, { logger, rawBody: true, abortOnError: false });
   if (config.values.corsOrigins.length) app.enableCors({ origin: config.values.corsOrigins });

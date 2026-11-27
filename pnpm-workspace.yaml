@@ -15,3 +15,4 @@ minimumReleaseAgeExclude:
   - '@clerk/react@6.19.7'
   - '@clerk/shared@4.50.0'
   - '@aws-sdk/client-s3@3.1178.0'
+  - "@aws-sdk/s3-request-presigner@3.1178.0"

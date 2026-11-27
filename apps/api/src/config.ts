@@ -4,9 +4,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
   const read = (name: string) => env[name]?.trim() || undefined;
   const fail = (name: string, reason: string): never => { throw new Error(`${name}: ${reason}`); };
   const required = (name: string) => read(name) ?? fail(name, 'set this variable');
-  const choice = (name: string, fallback: string, options: string[]) => {
+  const choice = <T extends string>(name: string, fallback: string, options: readonly T[]) => {
     const value = read(name) ?? fallback;
-    return options.includes(value) ? value : fail(name, `expected ${options.join(', ')}`);
+    return options.find(option => option === value) ?? fail(name, `expected ${options.join(', ')}`);
   };
   const integer = (name: string, fallback: number, min: number, max: number) => {
     const value = Number(read(name) ?? fallback);
@@ -48,6 +48,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     try { createPublicKey(jwtKey); } catch { fail('CLERK_JWT_KEY', 'expected a PEM public key'); }
     if (!jwtKey.startsWith('-----BEGIN PUBLIC KEY-----')) fail('CLERK_JWT_KEY', 'expected a PEM public key');
   }
+  const legacyIdentityIssuer = read('LEGACY_CLERK_ISSUER');
+  if (legacyIdentityIssuer && url('LEGACY_CLERK_ISSUER', legacyIdentityIssuer, ['https:']).origin !== legacyIdentityIssuer) {
+    fail('LEGACY_CLERK_ISSUER', 'use the exact original Clerk origin without a trailing slash');
+  }
   const auth = issuer ? {
     issuer, authorizedParties, audience: read('AUTH_AUDIENCE'), jwtKey,
     secretKey: required('CLERK_SECRET_KEY'), publishableKey: required('CLERK_PUBLISHABLE_KEY'),
@@ -85,7 +89,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
       statement_timeout: 10000,
     },
     auth,
-    legacyIdentityIssuer: read('LEGACY_CLERK_ISSUER'),
+    legacyIdentityIssuer,
     storage: storageProvider === 's3' ? {
       endpoint, region: required('S3_REGION'), bucket: required('S3_BUCKET'),
       forcePathStyle: choice('S3_FORCE_PATH_STYLE', 'false', ['true', 'false']) === 'true',

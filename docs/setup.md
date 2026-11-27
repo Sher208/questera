@@ -9,7 +9,7 @@ cp .env.example .env
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.local.example apps/web/.env.local
 pnpm install --frozen-lockfile
-docker compose up -d --wait db
+docker compose up -d --build --wait db
 pnpm --filter @questera/api exec prisma migrate deploy
 pnpm dev
 ```
@@ -25,7 +25,7 @@ curl -i http://localhost:3001/api/v1/health
 curl -fsS http://localhost:3000/status
 ```
 
-Visit http://localhost:3000/status for the connected state. Run `docker compose stop db` and refresh to see the database unavailable state and HTTP 503 from the API. Run `docker compose up -d --wait db` to check recovery. To check the API unreachable state, stop both watchers, start only the web app with `pnpm --filter @questera/web dev`, and refresh.
+Visit http://localhost:3000/status for the connected state. Run `docker compose stop db` and refresh to see the database unavailable state and HTTP 503 from the API. Run `docker compose up -d --build --wait db` to check recovery. To check the API unreachable state, stop both watchers, start only the web app with `pnpm --filter @questera/web dev`, and refresh.
 
 Stop application watchers with Ctrl+C. Shut down PostgreSQL with `docker compose down` to retain the named volume. Then run the checks from the root:
 
@@ -48,7 +48,7 @@ The locked install, lint, typecheck, and build passed. The health endpoint retur
 1. Create a development application in the [Clerk Dashboard](https://dashboard.clerk.com/).
 2. Under **SSO connections**, enable **Google** for sign-up and sign-in. A development instance can use Clerk’s shared Google OAuth credentials and redirect URI. Review active sign-in methods if the deployment should offer Google exclusively. [Clerk Google setup](https://clerk.com/docs/guides/configure/auth-strategies/social-connections/google)
 3. From **API keys**, add the same instance’s publishable key and secret key to both app environment files. In `apps/web/.env.local` use `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`. In `apps/api/.env` use `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`.
-4. In `apps/api/.env`, set `CLERK_ISSUER` to the instance’s Clerk Frontend API origin, including `https://` and omitting the trailing slash. Set `CLERK_AUTHORIZED_PARTIES=http://localhost:3000`. For multiple web origins, use comma-separated exact origins. Use the same hostname in your browser.
+4. In `apps/api/.env`, set `AUTH_PROVIDER=clerk` and `AUTH_ISSUER` to the instance’s Clerk Frontend API origin, including `https://` and omitting the trailing slash. Set `CLERK_AUTHORIZED_PARTIES=http://localhost:3000`. For multiple web origins, use comma-separated exact origins. Use the same hostname in your browser.
 5. Apply the migration using `pnpm --filter @questera/api exec prisma migrate deploy` and restart both app processes after changing their environment files. Keep the secret key and local environment files out of source control.
 
 The Clerk sign-in component lives at `/sign-in`. Next.js redirects signed-out visitors there and sends the session token to NestJS from the server when the user opens Profile. NestJS checks the Clerk session, issuer and originating web app before looking up or provisioning the internal user. [Clerk request verification](https://clerk.com/docs/reference/backend/authenticate-request)
@@ -144,10 +144,9 @@ Run `pnpm lint`, `pnpm typecheck`, and `pnpm build` after changes.
 
 ### Phase 5 private photo storage
 
-1. In Amazon S3, create a dedicated bucket in the chosen AWS region. Enable Block Public Access and Bucket owner enforced object ownership. Use default SSE-S3 encryption and keep versioning disabled for this bucket.
-2. Give the API's AWS role or local AWS profile only `s3:PutObject` and `s3:GetObject` on `arn:aws:s3:::YOUR_BUCKET/evidence/*`. Use the SDK's default credential chain. A local profile can be selected with `AWS_PROFILE`. In deployment, use the workload role. Browser requests use the same-origin web application, so the bucket needs no CORS rule.
-3. Add `AWS_REGION` and `PHOTO_BUCKET` to `apps/api/.env`, then restart the API. Apply the migrations with `pnpm --filter @questera/api exec prisma migrate deploy`. The API returns 503 for photo uploads when storage is unconfigured.
-4. Set an S3 lifecycle rule to expire objects under `evidence/` 30 days after upload. This includes evidence, replaced references and unlinked objects left after a failed database commit. Schedule field sessions and review within that window, and refresh reference photos for later play. A bucket operator can delete an object sooner using privileged AWS access. The application retains attempt outcomes, review feedback and the media metadata after evidence expires. Expired objects return 404 through the authenticated media endpoint.
+1. For production, create a private Cloudflare R2 bucket and scope its object credential to that bucket. For local development, use the [local Compose storage profile](local-development.md).
+2. Set `STORAGE_PROVIDER=s3` and the provider's endpoint, signing region, bucket and credentials using [the S3 settings](infrastructure.md#cloudflare-r2). Restart the API and run `pnpm --filter @questera/api exec prisma migrate deploy`. The API returns 503 for authorized uploads when storage is disabled.
+3. Apply an `evidence/` lifecycle rule for the existing 30-day media retention policy. This covers replaced reference photos and unlinked objects left after database write failures. Review submissions before their media expires and refresh references for future sessions. The application retains attempt outcomes and metadata. Expired objects return 404 through the authenticated media endpoint.
 
 The API accepts JPEG, PNG and WebP files up to 8 MiB and 40 megapixels. It validates the declared format against the bytes, decodes and re-encodes the image, applies orientation, removes metadata and stores a JPEG capped at 2,048 pixels on either side. Evidence access uses the authenticated API, with no public URLs. [AWS SDK S3 examples](https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/javascript_s3_code_examples.html)
 
@@ -161,7 +160,7 @@ The API accepts JPEG, PNG and WebP files up to 8 MiB and 40 megapixels. It valid
 
 A real S3 upload and a two-account, on-site mobile walkthrough are required to verify this milestone end to end.
 
-Phase 5 local verification applied all six migrations to PostgreSQL. A loopback Nest walkthrough with temporary users and an in-memory replacement for S3 verified public discovery, capacity, kickoff, raw JPEG upload, malformed and oversized images, private reference and evidence access, idempotent upload and review, rejection feedback, SSE updates and completion. Chrome confirmed the signed-out Explore redirect. Lint, typecheck and the API build passed. The web build passed with `pnpm --filter @questera/web exec next build --webpack`; the standard Turbopack build could not bind a CSS worker port in the verification environment. The local API has no `AWS_REGION` or `PHOTO_BUCKET` configured.
+Phase 5 local verification applied all six migrations to PostgreSQL. A loopback Nest walkthrough with temporary users and an in-memory replacement for S3 verified public discovery, capacity, kickoff, raw JPEG upload, malformed and oversized images, private reference and evidence access, idempotent upload and review, rejection feedback, SSE updates and completion. Chrome confirmed the signed-out Explore redirect. Lint, typecheck and the API build passed. The web build passed with `pnpm --filter @questera/web exec next build --webpack`; the standard Turbopack build could not bind a CSS worker port in the verification environment. This historical check used the storage configuration available at that milestone.
 
 The signed-in Chrome walkthrough used a private one-seat event, **Cubbon Park — Chrome walkthrough**. Publish a Studio experience with a story card, an automatic text answer, and a manual text review, then schedule it as private with the session API. The Chrome run confirmed rejection of an incorrect invitation code, registration with the valid code, story progression, incorrect and correct answers, and Live rejection feedback followed by resubmission and approval. The player and Live tabs updated without manual reloads, and My Hunts showed the saved result at a 375 px mobile viewport without horizontal overflow. One Clerk account acted as host and player in separate tabs. Real photo upload and cross-account access remain outside this browser walkthrough.
 
@@ -172,3 +171,5 @@ The Play redesign was checked in signed-in Chrome at 375 px. From My Hunts, open
 The dedicated private hunt entry was checked in signed-in Chrome at 375 px. Open Explore and select the header’s Join private hunt button. An incorrect code should show an error on the invitation page. A valid code should redirect to My Hunts with the session listed.
 
 For the Studio mobile step navigation, open a new experience in Chrome at 320 px or 390 px. Confirm the six labels stay on one horizontally scrollable row. Use Next to reach Preview, then select Basics and confirm the active button scrolls back into view. The page itself should have no horizontal overflow.
+
+For the current Compose profiles, PostGIS and SeaweedFS, see [local development](local-development.md). For production providers and environment settings, see [infrastructure](infrastructure.md).

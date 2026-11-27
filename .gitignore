@@ -8,3 +8,5 @@ apps/api/src/generated/
 .env.*
 !.env.example
 !.env.local.example
+/deploy/*.env
+*.dump

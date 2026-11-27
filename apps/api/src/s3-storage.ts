@@ -1,12 +1,13 @@
-import { Injectable, OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, OnApplicationShutdown, ServiceUnavailableException } from '@nestjs/common';
 import {
   DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client, S3ServiceException,
 } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { RuntimeConfig } from './config.js';
 import { ObjectMissingError, ObjectStorage } from './object-storage.js';
 
 @Injectable()
-export class S3Storage extends ObjectStorage implements OnModuleDestroy {
+export class S3Storage extends ObjectStorage implements OnApplicationShutdown {
   private readonly client;
   private readonly bucket;
 
@@ -22,7 +23,7 @@ export class S3Storage extends ObjectStorage implements OnModuleDestroy {
     });
   }
 
-  onModuleDestroy() {
+  onApplicationShutdown() {
     this.client?.destroy();
   }
 
@@ -52,6 +53,18 @@ export class S3Storage extends ObjectStorage implements OnModuleDestroy {
     await this.connection().send(new DeleteObjectCommand({
       Bucket: this.bucket, Key: key,
     }), { abortSignal: AbortSignal.timeout(4000) });
+  }
+
+  presignUpload(key: string, contentType: string, size: number) {
+    return getSignedUrl(this.connection(), new PutObjectCommand({
+      Bucket: this.bucket, Key: key, ContentType: contentType, ContentLength: size,
+    }), { expiresIn: 60, signableHeaders: new Set(['content-type', 'content-length']) });
+  }
+
+  presignDownload(key: string) {
+    return getSignedUrl(this.connection(), new GetObjectCommand({
+      Bucket: this.bucket, Key: key,
+    }), { expiresIn: 60 });
   }
 
   async metadata(key: string) {

@@ -30,7 +30,7 @@ async function forward(request: Request, { params }: { params: Promise<{ operati
     options.body = request.body;
     options.duplex = 'half';
   }
-  const upstream = await fetch(apiUrl(`${path}`), options);
+  const upstream = await fetch(apiUrl(path), options);
   return new Response(upstream.body, {
     status: upstream.status,
     headers: {

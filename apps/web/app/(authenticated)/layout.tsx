@@ -4,6 +4,9 @@ import { Brand } from '../brand';
 import { AccountMenu } from './account-menu';
 import { Navigation } from './navigation';
 
+// Clerk's secret and the API origin can be supplied when a standalone image starts.
+export const dynamic = 'force-dynamic';
+
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <>

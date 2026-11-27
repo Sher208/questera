@@ -13,3 +13,5 @@ Phase 3 starts with an owner-only API playtest of published challenges and seque
 Phase 4 gives hosts scheduled solo sessions with seat limits and private invitations. Players register in Explore, open their sessions in My Hunts, and resume challenges or view completion in Play.
 
 Phase 5 adds Live to the app navigation. Gamemasters can review private evidence, keep reference photos for their sessions and send feedback while a hunt is running. The first planned field session uses a six-challenge mystery in Cubbon Park.
+
+Questera's initial infrastructure uses an always-on API on existing hardware and independently replaceable managed services. The same gameplay accounts, private media and session data can follow the application across hosting providers. See [infrastructure](infrastructure.md).
