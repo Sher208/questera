@@ -2,14 +2,20 @@ import type { IncomingMessage } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException, Body, ConflictException, Controller, Get, Header, Headers,
-  NotFoundException, Param, ParseUUIDPipe, Post, Req, Sse, StreamableFile,
+  HttpException, HttpStatus, InternalServerErrorException, NotFoundException, Param, ParseUUIDPipe, Post, Req, Sse, StreamableFile,
 } from '@nestjs/common';
-import { experienceDraftSchema, type Challenge, type ExperienceDraft } from '@questera/contracts';
+import {
+  experienceDraftSchema, locationSubmissionSchema, type Challenge, type ExperienceDraft, type LocationSubmission,
+} from '@questera/contracts';
 import { DatabaseService } from './database.service.js';
-import type { ChallengeRun, Prisma } from './generated/prisma/client.js';
+import type { ChallengeRun, LocationResult, Prisma } from './generated/prisma/client.js';
 import { snapshotEvents } from './snapshot-events.js';
 import { PhotoStorageService } from './photo-storage.service.js';
 import { ProfileService } from './profile.service.js';
+
+const locationIntervalMs = 5_000;
+const locationMaxAgeMs = 30_000;
+const locationFutureToleranceMs = 5_000;
 
 @Controller({ path: 'challenge-runs', version: '1' })
 export class ChallengeController {
@@ -172,7 +178,8 @@ export class ChallengeController {
     return this.withRun(auth, runId, async (tx, run, draft, session) => {
       const previous = await tx.challengeAttempt.findUnique({ where: { runId_id: { runId, id } } });
       if (previous) {
-        if (previous.challengeId !== challengeId || previous.answer !== (answer ?? null)) {
+        const type = draft.challenges.find(({ id }) => id === previous.challengeId)?.type;
+        if (type === 'GPS' || type === 'PHOTO' || previous.challengeId !== challengeId || previous.answer !== (answer ?? null)) {
           throw new ConflictException('This attempt ID was used for another submission.');
         }
         return { id, status: previous.status };
@@ -191,6 +198,51 @@ export class ChallengeController {
       });
       if (status === 'APPROVED') await advance(tx, runId);
       return { id, status };
+    });
+  }
+
+  @Post(':runId/location')
+  @Header('Cache-Control', 'private, no-store')
+  async submitLocation(
+    @Headers('authorization') auth: string | undefined,
+    @Param('runId', ParseUUIDPipe) runId: string,
+    @Body() body: unknown,
+  ) {
+    const parsed = locationSubmissionSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException('Provide a valid location reading.');
+    const { location } = parsed.data;
+    const id = parsed.data.id.toLowerCase();
+    const challengeId = parsed.data.challengeId.toLowerCase();
+
+    return this.withRun(auth, runId, async (tx, run, draft, session) => {
+      const previous = await tx.challengeAttempt.findUnique({ where: { runId_id: { runId, id } } });
+      if (previous) {
+        if (previous.challengeId !== challengeId || !previous.locationResult) {
+          throw new ConflictException('This attempt ID was used for another submission.');
+        }
+        return { id, status: previous.status, result: previous.locationResult };
+      }
+
+      if (session) requireActiveSession(session);
+      const challenge = draft.challenges[run.position];
+      if (challenge?.id !== challengeId || challenge.type !== 'GPS') {
+        throw new ConflictException('This GPS challenge is not active.');
+      }
+
+      const now = Date.now();
+      const recent = await tx.challengeAttempt.findFirst({
+        where: { runId, locationResult: { not: null }, createdAt: { gt: new Date(now - locationIntervalMs) } },
+        select: { id: true },
+      });
+      if (recent) throw new HttpException('Wait a few seconds before checking your location again.', HttpStatus.TOO_MANY_REQUESTS);
+      const result = await verifyLocation(tx, challenge.checkpoint, location, now);
+      if (session) requireActiveSession(session);
+      const status = result === 'VERIFIED' ? 'APPROVED' : 'REJECTED';
+      await tx.challengeAttempt.create({
+        data: { runId, id, challengeId, status, locationResult: result, createdAt: new Date(now) },
+      });
+      if (status === 'APPROVED') await advance(tx, runId);
+      return { id, status, result };
     });
   }
 
@@ -279,6 +331,7 @@ function advance(tx: Prisma.TransactionClient, id: string) {
 
 function verify(challenge: Challenge, answer: unknown) {
   if (challenge.type === 'PHOTO') throw new BadRequestException('Submit photo evidence through the photo endpoint.');
+  if (challenge.type === 'GPS') throw new BadRequestException('Submit a location reading through the location endpoint.');
   if (challenge.type === 'STORY') {
     if (answer !== undefined) throw new BadRequestException('A story acknowledgement takes no answer.');
     return 'APPROVED';
@@ -300,6 +353,29 @@ function verify(challenge: Challenge, answer: unknown) {
       ? answer.trim().toLowerCase() === challenge.answer.toLowerCase()
       : answer === challenge.answer;
   return correct ? 'APPROVED' : 'REJECTED';
+}
+
+async function verifyLocation(
+  tx: Prisma.TransactionClient,
+  checkpoint: Challenge['checkpoint'],
+  location: LocationSubmission['location'],
+  now: number,
+): Promise<LocationResult> {
+  const { latitude, longitude, radiusMeters, maxAccuracyMeters } = checkpoint ?? {};
+  if (latitude === undefined || longitude === undefined || radiusMeters === undefined || maxAccuracyMeters === undefined) {
+    throw new InternalServerErrorException('The checkpoint configuration is incomplete.');
+  }
+  if (location.capturedAt < now - locationMaxAgeMs || location.capturedAt > now + locationFutureToleranceMs) return 'STALE';
+  if (location.accuracyMeters > maxAccuracyMeters) return 'LOW_ACCURACY';
+
+  const [match] = await tx.$queryRaw<{ within: boolean }[]>`
+    SELECT ST_DWithin(
+      ST_SetSRID(ST_MakePoint(${longitude}::float8, ${latitude}::float8), 4326)::geography,
+      ST_SetSRID(ST_MakePoint(${location.longitude}::float8, ${location.latitude}::float8), 4326)::geography,
+      ${radiusMeters}::float8
+    ) AS "within"
+  `;
+  return match.within ? 'VERIFIED' : 'OUTSIDE_RADIUS';
 }
 
 function field(body: unknown, key: string): unknown {

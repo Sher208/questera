@@ -16,7 +16,7 @@ Next.js serves Studio at `/studio`. Its Server Actions relay draft saves and pub
 
 PostgreSQL stores city configuration, the current experience draft and numbered publication snapshots. The draft and snapshot use JSONB to preserve challenge order and type-specific configuration. Saves include the draft revision, which the API checks alongside ownership in the update. Publication validates the complete draft and creates a snapshot in the same transaction as the revision and version increment. Future sessions can reference the composite experience/version key.
 
-Studio’s author-only preview uses a projection that omits expected answers, tolerance and reviewer criteria. Drafts and snapshots remain behind author authorization. Cover images use optional public HTTPS URLs loaded by the browser. Gameplay, session discovery and private media uploads enter in later phases.
+Studio’s author-only preview uses a projection that omits expected answers, tolerance, reviewer criteria and GPS checkpoint settings. Drafts and snapshots remain behind author authorization. Cover images use optional public HTTPS URLs loaded by the browser. Gameplay, session discovery and private media uploads enter in later phases.
 
 ## Web presentation
 
@@ -41,6 +41,12 @@ Each registration can create one challenge run for its own session, even when mu
 The web app forwards same-origin upload and media requests to NestJS with a Clerk session token. NestJS authorizes the run or hosted session before reading image bytes. PostgreSQL binds each evidence object to a specific run and attempt. A run row lock serializes submissions, reviews and progression. S3 writes use unique object keys, and lifecycle expiration removes objects left behind by failed commits or replaced references. Gamemaster reference photos belong to a hosted session and a manual photo challenge in its pinned version.
 
 The hosted dashboard reads the roster, queue and recent activity from PostgreSQL. Player and host SSE connections authorize an initial snapshot, compare committed snapshots every 2.5 seconds and send refresh signals when state changes. The browser reloads its authorized view on each signal and initial connection. Streams reconnect periodically to renew the Clerk session token. Evidence bytes are fetched separately from the authenticated media routes.
+
+## Phase 6 GPS checkpoints
+
+Studio stores the checkpoint coordinates, discovery radius and maximum reported location error in the private draft and its immutable publication snapshot. Google Maps loads in the authoring editor on demand. Players see the active challenge title and clue and send a single browser reading through a Next.js server action to the authorized run endpoint.
+
+The API locks the run, authorizes its player, checks session timing and the active checkpoint, and accepts one well-formed location check per run every five seconds. Readings can be at most 30 seconds old or five seconds ahead of the server clock. Once the reported accuracy meets the configured threshold, PostGIS compares the reading against the radius in meters. The attempt stores its result and server timestamp. A successful attempt advances the run in the same transaction. Retrying the same attempt ID on the same checkpoint returns its saved result, even after advancing. The API discards the submitted coordinates, accuracy and device timestamp after verification and returns a result code without distance or direction. Browser location is suitable for casual gameplay and can be spoofed.
 
 ## Portable deployment
 

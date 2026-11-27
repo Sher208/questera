@@ -10,5 +10,5 @@ export default async function StudioPage() {
   const session = await auth();
   if (!session.isAuthenticated) return session.redirectToSignIn();
 
-  return <Studio {...await loadStudio()} save={saveStudio} />;
+  return <Studio {...await loadStudio()} save={saveStudio} mapsKey={process.env.GOOGLE_MAPS_BROWSER_KEY?.trim()} />;
 }

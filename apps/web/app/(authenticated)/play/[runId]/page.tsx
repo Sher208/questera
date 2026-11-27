@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import type { LocationSubmission } from '@questera/contracts';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { gameRequest } from '../../game-api';
 import { LiveRefresh } from '../../live-refresh';
 import { PageHeading, SectionPanel, StatusBadge } from '../../page-ui';
 import { PhotoForm } from '../../photo-form';
+import { LocationForm, type LocationResponse } from './location-form';
 import { RefreshButton } from './refresh-button';
 
 const challengeTypes = {
@@ -13,6 +15,7 @@ const challengeTypes = {
   NUMERIC: 'Number answer',
   MULTIPLE_CHOICE: 'Multiple choice',
   PHOTO: 'Photo evidence',
+  GPS: 'GPS checkpoint',
 };
 
 type Progress = { title: string; total: number } & (
@@ -31,6 +34,25 @@ async function submit(runId: string, id: string, challengeId: string, form: Form
   if (!response.ok) redirect(`${path}?feedback=unavailable`);
   const { status }: { status: string } = await response.json();
   redirect(status === 'REJECTED' ? `${path}?feedback=retry` : path);
+}
+
+async function submitLocation(runId: string, submission: LocationSubmission): Promise<LocationResponse> {
+  'use server';
+  let response: Response;
+  try {
+    response = await gameRequest(`challenge-runs/${encodeURIComponent(runId)}/location`, submission);
+  } catch (error) {
+    if (error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError')) {
+      // A timeout may have happened after the API committed. Replay the same attempt.
+      return 'RETRY';
+    }
+    throw error;
+  }
+  if (response.status === 429) return 'RATE_LIMITED';
+  if (response.status === 409) return 'CONFLICT';
+  if (!response.ok) return 'UNAVAILABLE';
+  const { result }: { result: LocationResponse } = await response.json();
+  return result;
 }
 
 export default async function PlayPage({ params, searchParams }: {
@@ -83,7 +105,7 @@ export default async function PlayPage({ params, searchParams }: {
             <StatusBadge>{challengeTypes[challenge.type]}</StatusBadge>
             <p className="wrap-break-word whitespace-pre-wrap leading-relaxed">{challenge.instructions}</p>
           </div>
-          {feedback === 'retry' && <p role="status" className="hunt-feedback">Try another answer.</p>}
+          {feedback === 'retry' && challenge.type !== 'GPS' && <p role="status" className="hunt-feedback">Try another answer.</p>}
           {feedback === 'unavailable' && (
             <p role="alert" className="hunt-feedback">The submission could not be accepted. Check the session status and try again.</p>
           )}
@@ -101,6 +123,8 @@ export default async function PlayPage({ params, searchParams }: {
           ) : progress.closed ? <p className="hunt-feedback">The session has closed.</p> :
             challenge.type === 'PHOTO' ? (
               <PhotoForm key={`${challenge.id}/${progress.rejectedAttemptId ?? ''}`} path={`challenge-runs/${runId}/photos/${challenge.id}`} />
+            ) : challenge.type === 'GPS' ? (
+              <LocationForm key={challenge.id} challengeId={challenge.id} submit={submitLocation.bind(null, runId)} />
             ) : (
               <form className="grid gap-4" action={submit.bind(null, runId, randomUUID(), challenge.id)}>
                 {challenge.type === 'MULTIPLE_CHOICE' ? (

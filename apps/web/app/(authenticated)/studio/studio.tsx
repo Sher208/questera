@@ -2,7 +2,7 @@
 
 import { coverUrlSchema, playerPreview, type Challenge, type ExperienceDraft, type StudioExperience, type StudioResponse } from '@questera/contracts';
 import Image from 'next/image';
-import { useEffect, useRef, useState, useTransition, type Ref } from 'react';
+import { useEffect, useRef, useState, useTransition, type Ref, type SetStateAction } from 'react';
 import type { saveStudio } from './actions';
 import { Compass } from '../../brand';
 import { TravelFeature } from '../../travel-feature';
@@ -14,7 +14,7 @@ const blank = (cityId: string): ExperienceDraft => ({
   accessibility: '', safety: '', durationMinutes: 0, introduction: '', instructions: '', challenges: [],
 });
 
-export function Studio({ cities, experiences, save }: StudioResponse & { save: typeof saveStudio }) {
+export function Studio({ cities, experiences, save, mapsKey }: StudioResponse & { save: typeof saveStudio; mapsKey?: string }) {
   const [list, setList] = useState(experiences);
   const [selected, setSelected] = useState<StudioExperience>();
   const [draft, setDraft] = useState<ExperienceDraft>();
@@ -97,8 +97,14 @@ export function Studio({ cities, experiences, save }: StudioResponse & { save: t
     return <label>{label}{multiline ? <textarea rows={4} {...props} /> : <input type={name === 'coverUrl' ? 'url' : 'text'} {...props} />}</label>;
   }
 
-  function changeChallenge(index: number, item: Challenge) {
-    if (draft) setDraft({ ...draft, challenges: draft.challenges.map((challenge, i) => i === index ? item : challenge) });
+  function changeChallenge(id: string, update: SetStateAction<Challenge>) {
+    setDraft((current) => current && {
+      ...current,
+      challenges: current.challenges.map((challenge) => {
+        if (challenge.id !== id) return challenge;
+        return typeof update === 'function' ? update(challenge) : update;
+      }),
+    });
   }
 
   function moveChallenge(index: number, offset: number) {
@@ -161,8 +167,8 @@ export function Studio({ cities, experiences, save }: StudioResponse & { save: t
               {step === 2 && field('introduction', 'Story introduction', 4000, true)}
               {step === 3 && <>
                 {draft.challenges.map((item, index) => (
-                  <ChallengeEditor key={item.id} {...{ item, index }} count={draft.challenges.length}
-                    change={(updated) => changeChallenge(index, updated)}
+                  <ChallengeEditor key={item.id} {...{ item, index, mapsKey }} count={draft.challenges.length}
+                    change={(updated) => changeChallenge(item.id, updated)}
                     move={(offset) => moveChallenge(index, offset)}
                     remove={() => setDraft({ ...draft, challenges: draft.challenges.filter(({ id }) => id !== item.id) })} />
                 ))}
@@ -272,6 +278,7 @@ function Preview({ draft, city }: { draft: ExperienceDraft; city?: string }) {
         {preview.challenges.map((item, index) => (
           <li key={item.id} className="studio-preview-challenge">
             <h4 className="font-semibold">{index + 1}. {item.title || 'Untitled challenge'}</h4>
+            {item.type === 'GPS' && <p className="text-sm text-muted">Players use their current location to verify this checkpoint.</p>}
             <p className="whitespace-pre-wrap">{item.instructions}</p>
             {item.options.length > 0 && <ul className="list-disc pl-5">{item.options.map((option, i) => <li key={i}>{option}</li>)}</ul>}
           </li>

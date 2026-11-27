@@ -1,13 +1,16 @@
 import { verificationModes, type Challenge } from '@questera/contracts';
+import type { SetStateAction } from 'react';
+import { CheckpointEditor } from './checkpoint-editor';
 
-const types = { PHOTO: 'Photo', TEXT: 'Text', NUMERIC: 'Number', MULTIPLE_CHOICE: 'Multiple choice', STORY: 'Story card' };
+const types = { PHOTO: 'Photo', TEXT: 'Text', NUMERIC: 'Number', MULTIPLE_CHOICE: 'Multiple choice', STORY: 'Story card', GPS: 'GPS checkpoint' };
 const modes = { MANUAL: 'Manual review', AUTOMATIC: 'Automatic', ON_SUBMISSION: 'Approve on submission' };
 
-export function ChallengeEditor({ item, index, count, change, move, remove }: {
+export function ChallengeEditor({ item, index, count, mapsKey, change, move, remove }: {
   item: Challenge;
   index: number;
   count: number;
-  change: (item: Challenge) => void;
+  mapsKey?: string;
+  change: (item: SetStateAction<Challenge>) => void;
   move: (offset: number) => void;
   remove: () => void;
 }) {
@@ -19,7 +22,8 @@ export function ChallengeEditor({ item, index, count, change, move, remove }: {
       <label>Input type
         <select value={item.type} onChange={(event) => {
           const type = event.target.value as Challenge['type'];
-          change({ ...item, type, mode: verificationModes(type)[0], answer: '', criteria: '', tolerance: 0, options: type === 'MULTIPLE_CHOICE' ? ['', ''] : [] });
+          change({ ...item, type, mode: verificationModes(type)[0], answer: '', criteria: '', tolerance: 0,
+            checkpoint: undefined, options: type === 'MULTIPLE_CHOICE' ? ['', ''] : [] });
         }}>
           {Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
@@ -30,7 +34,11 @@ export function ChallengeEditor({ item, index, count, change, move, remove }: {
         </select>
       </label>
       {item.mode === 'MANUAL' && <label>Private review criteria<textarea maxLength={2000} value={item.criteria} onChange={(event) => change({ ...item, criteria: event.target.value })} /></label>}
-      {item.mode === 'AUTOMATIC' && item.type !== 'MULTIPLE_CHOICE' && (
+      {item.type === 'GPS' && <CheckpointEditor checkpoint={item.checkpoint} mapsKey={mapsKey}
+        change={(patch) => change((current) => current.type === 'GPS'
+          ? { ...current, checkpoint: { ...current.checkpoint, ...patch } }
+          : current)} />}
+      {item.mode === 'AUTOMATIC' && item.type !== 'MULTIPLE_CHOICE' && item.type !== 'GPS' && (
         <label>Private expected answer<input maxLength={500} value={item.answer} type={item.type === 'NUMERIC' ? 'number' : 'text'} step="any" onChange={(event) => change({ ...item, answer: event.target.value })} /></label>
       )}
       {item.type === 'NUMERIC' && item.mode === 'AUTOMATIC' && (

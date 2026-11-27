@@ -14,4 +14,6 @@ Phase 4 gives hosts scheduled solo sessions with seat limits and private invitat
 
 Phase 5 adds Live to the app navigation. Gamemasters can review private evidence, keep reference photos for their sessions and send feedback while a hunt is running. The first planned field session uses a six-challenge mystery in Cubbon Park.
 
+Phase 6 lets Gamemasters add GPS checkpoints alongside story cards, puzzles and photo challenges. Players follow the clue and request a one-time location check when they reach the area. Questera saves the verification result and keeps the checkpoint coordinates private.
+
 Questera's initial infrastructure uses an always-on API on existing hardware and independently replaceable managed services. The same gameplay accounts, private media and session data can follow the application across hosting providers. See [infrastructure](infrastructure.md).
