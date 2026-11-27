@@ -1,0 +1,68 @@
+services:
+  api:
+    depends_on:
+      qa-storage:
+        condition: service_started
+    networks: [proxy, qa-storage]
+    environment:
+      APP_ENV: staging
+      STORAGE_PROVIDER: s3
+      S3_ENDPOINT: https://qa-storage:8334
+      S3_REGION: us-east-1
+      S3_BUCKET: questera-qa
+      S3_ACCESS_KEY_ID: ${QA_STORAGE_ACCESS_KEY:?Set QA_STORAGE_ACCESS_KEY}
+      S3_SECRET_ACCESS_KEY: ${QA_STORAGE_SECRET_KEY:?Set QA_STORAGE_SECRET_KEY}
+      S3_FORCE_PATH_STYLE: "true"
+      NODE_EXTRA_CA_CERTS: /run/certs/qa-storage-ca.crt
+    volumes:
+      - type: bind
+        source: ./qa-storage-certs/ca.crt
+        target: /run/certs/qa-storage-ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+
+  qa-storage:
+    image: chrislusf/seaweedfs:4.55
+    command:
+      - mini
+      - -s3.port.https=8334
+      - -s3.cert.file=/run/tls/server.crt
+      - -s3.key.file=/run/tls/server.key
+      - -webdav=false
+      - -admin.ui=false
+    restart: unless-stopped
+    networks: [qa-storage]
+    labels:
+      traefik.enable: "false"
+    environment:
+      AWS_ACCESS_KEY_ID: ${QA_STORAGE_ACCESS_KEY:?Set QA_STORAGE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${QA_STORAGE_SECRET_KEY:?Set QA_STORAGE_SECRET_KEY}
+      S3_BUCKET: questera-qa
+    volumes:
+      - type: bind
+        source: ${QA_STORAGE_DATA_DIR:?Set QA_STORAGE_DATA_DIR to the directory inside the capped filesystem}
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./qa-storage-certs/server.crt
+        target: /run/tls/server.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./qa-storage-certs/server.key
+        target: /run/tls/server.key
+        read_only: true
+        bind:
+          create_host_path: false
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  qa-storage:
+    internal: true

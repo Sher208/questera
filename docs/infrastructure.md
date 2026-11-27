@@ -8,7 +8,7 @@ The initial deployment uses existing Pi hardware and free-tier services where th
 | API | Raspberry Pi 64-bit Linux | OCI image and ordinary HTTP |
 | PostgreSQL and PostGIS | Supabase Mumbai | PostgreSQL URL, TLS, Prisma migrations and native dumps |
 | Authentication | Clerk | Backend identity adapter, issuer/subject mapping, frontend sign-in integration |
-| Private media | Cloudflare R2 | S3 API and stable database object keys |
+| Private media | SeaweedFS on a capped Pi filesystem for QA, Cloudflare R2 for production | S3 API and stable database object keys |
 | DNS and connectivity | Cloudflare DNS and Tunnel | Application hostnames and HTTPS reverse proxy |
 | Routing | Existing Traefik | Standard HTTP, including stream forwarding |
 | Images and CI | GHCR and GitHub Actions | OCI digests and repository commands |
@@ -47,6 +47,10 @@ See [the API example](../apps/api/.env.example). Use independent values and serv
 The Compose and CI target is PostgreSQL 17 with PostGIS 3. Use PostgreSQL 17 for initial managed deployment where available. Qualify other versions and their PostGIS packages by running all migrations and integration tests before cutover. Existing coordinate and distance rules are unchanged. The migration enables PostGIS for spatial queries when needed.
 
 In Supabase choose Mumbai if offered for the project and use the Connect panel. For the long-running Pi, use the direct endpoint when IPv6 works or the session pooler on port 5432 for IPv4. Copy the actual hostname and pooler user from the panel. Enable SSL enforcement and supply the provider CA where needed. Use a dedicated migration role with permission to enable PostGIS, or have the provider administrator enable it first. The runtime role needs schema usage and application table rights, without provider admin privileges. Disable public Data API exposure for the application schema or explicitly revoke access by public, anon and authenticated roles, including default grants. No code uses Supabase Auth, Storage, Realtime or Edge Functions.
+
+## QA SeaweedFS
+
+The QA Compose overlay runs a private HTTPS S3 endpoint and stores data on a dedicated, size-limited Pi filesystem. Use the [QA deployment steps](deployment.md#qa-on-the-raspberry-pi) to configure capacity, certificates, credentials, and the evidence lifecycle rule.
 
 ## Cloudflare R2
 

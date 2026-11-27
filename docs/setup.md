@@ -144,7 +144,7 @@ Run `pnpm lint`, `pnpm typecheck`, and `pnpm build` after changes.
 
 ### Phase 5 private photo storage
 
-1. For production, create a private Cloudflare R2 bucket and scope its object credential to that bucket. For local development, use the [local Compose storage profile](local-development.md).
+1. For production, create a private Cloudflare R2 bucket and scope its object credential to that bucket. For shared QA, use [SeaweedFS on the Pi](deployment.md#qa-on-the-raspberry-pi). For local development, use the [local Compose storage profile](local-development.md).
 2. Set `STORAGE_PROVIDER=s3` and the provider's endpoint, signing region, bucket and credentials using [the S3 settings](infrastructure.md#cloudflare-r2). Restart the API and run `pnpm --filter @questera/api exec prisma migrate deploy`. The API returns 503 for authorized uploads when storage is disabled.
 3. Apply an `evidence/` lifecycle rule for the existing 30-day media retention policy. This covers replaced reference photos and unlinked objects left after database write failures. Review submissions before their media expires and refresh references for future sessions. The application retains attempt outcomes and metadata. Expired objects return 404 through the authenticated media endpoint.
 

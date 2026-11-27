@@ -17,14 +17,15 @@ services:
         max-file: "3"
     networks: [proxy]
     labels:
-      traefik.enable: "true"
-      traefik.docker.network: ${TRAEFIK_NETWORK:?Set the existing Traefik network}
-      traefik.http.routers.questera-api.rule: Host(`${API_DOMAIN:?Set the public API hostname}`)
-      traefik.http.routers.questera-api.entrypoints: ${TRAEFIK_ENTRYPOINT:?Set the private tunnel-facing entrypoint}
-      traefik.http.routers.questera-api.middlewares: questera-limit
-      traefik.http.middlewares.questera-limit.ratelimit.average: "${API_RATE_AVERAGE:-100}"
-      traefik.http.middlewares.questera-limit.ratelimit.burst: "${API_RATE_BURST:-200}"
-      traefik.http.services.questera-api.loadbalancer.server.port: "${APP_PORT:-3001}"
+      - "traefik.enable=true"
+      - "traefik.docker.network=${TRAEFIK_NETWORK:?Set the existing Traefik network}"
+      - "traefik.http.routers.${TRAEFIK_API_NAME:-questera-api}.rule=Host(`${API_DOMAIN:?Set the public API hostname}`)"
+      - "traefik.http.routers.${TRAEFIK_API_NAME:-questera-api}.entrypoints=${TRAEFIK_ENTRYPOINT:?Set the private tunnel-facing entrypoint}"
+      - "traefik.http.routers.${TRAEFIK_API_NAME:-questera-api}.service=${TRAEFIK_API_NAME:-questera-api}"
+      - "traefik.http.routers.${TRAEFIK_API_NAME:-questera-api}.middlewares=${TRAEFIK_LIMIT_NAME:-questera-limit}"
+      - "traefik.http.middlewares.${TRAEFIK_LIMIT_NAME:-questera-limit}.ratelimit.average=${API_RATE_AVERAGE:-100}"
+      - "traefik.http.middlewares.${TRAEFIK_LIMIT_NAME:-questera-limit}.ratelimit.burst=${API_RATE_BURST:-200}"
+      - "traefik.http.services.${TRAEFIK_API_NAME:-questera-api}.loadbalancer.server.port=${APP_PORT:-3001}"
 networks:
   proxy:
     external: true

@@ -52,12 +52,14 @@ flowchart LR
   T --> P[Traefik on Pi]
   P --> A[NestJS container]
   A -->|Prisma and pg| D[Supabase PostgreSQL and PostGIS]
-  A -->|S3 adapter| S[Private Cloudflare R2]
+  A -->|S3 adapter| S[Private storage]
   A -->|Verify and fetch identity profile| C
   C -->|Signed deletion webhook| T
 ```
 
 Questera is a modular monolith. Nest controllers retain gameplay orchestration and validation. Prisma and PostgreSQL provide persistence, locks and transactions. The identity provider port returns an issuer and subject. The database maps those to application user UUIDs. The object storage port stores bytes under stable keys. Runtime configuration selects infrastructure implementations and deployment config wires networking independently.
+
+QA places SeaweedFS on the same Pi as the API with a capped storage filesystem. The API reaches it over private HTTPS on a dedicated Docker network. Production uses the same S3 adapter with Cloudflare R2.
 
 SSE streams poll database snapshots per connection and reconnect after roughly 20 seconds. Replica restarts lose open streams and the in-process signing key cache. Persistent state stays in PostgreSQL and private object storage, so sticky sessions and Redis are unnecessary. Media writes and DB commits cannot be atomic across providers. Failed transactions can leave unreferenced objects; inventory evidence and reference keys before orphan cleanup and allow a safety window for in-flight writes.
 

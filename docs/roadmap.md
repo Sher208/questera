@@ -27,4 +27,4 @@ Phase 5 adds private S3 photo evidence, a host-only Live dashboard, manual decis
 
 ## Infrastructure rollout
 
-The repository contains portable API and web images, PostgreSQL/PostGIS and S3 integration checks, and operational runbooks. Deployment milestones still include staging provider smoke tests, a first Pi release, and an off-site recovery drill. See [deployment](deployment.md) and [backup and recovery](backup-and-recovery.md).
+The repository contains portable API and web images, PostgreSQL/PostGIS and S3 integration checks, and an opt-in Pi QA configuration with private SeaweedFS on a capped filesystem. Deployment milestones still include the QA provider smoke tests, a first Pi release, and an off-site recovery drill. See [deployment](deployment.md) and [backup and recovery](backup-and-recovery.md).
