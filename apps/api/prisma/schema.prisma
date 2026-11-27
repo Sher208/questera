@@ -86,6 +86,7 @@ model ChallengeRun {
   versionNumber Int
   playerId      String             @db.Uuid
   position      Int                @default(0)
+  activeChallengeId String?        @db.Uuid
   version       ExperienceVersion  @relation(fields: [experienceId, versionNumber], references: [experienceId, number])
   player        User               @relation(fields: [playerId], references: [id])
   attempts      ChallengeAttempt[]
@@ -101,12 +102,20 @@ enum ChallengeAttemptStatus {
   REJECTED
 }
 
+enum LocationResult {
+  VERIFIED
+  OUTSIDE_RADIUS
+  LOW_ACCURACY
+  STALE
+}
+
 model ChallengeAttempt {
   runId       String                 @db.Uuid
   id          String                 @db.Uuid
   challengeId String                 @db.Uuid
   answer      String?
   status      ChallengeAttemptStatus
+  locationResult LocationResult?
   createdAt   DateTime @default(now())
   reviewedAt  DateTime?
   feedback    String?

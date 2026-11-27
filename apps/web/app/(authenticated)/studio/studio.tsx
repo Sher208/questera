@@ -1,12 +1,15 @@
 'use client';
 
-import { coverUrlSchema, playerPreview, type Challenge, type ExperienceDraft, type StudioExperience, type StudioResponse } from '@questera/contracts';
+import { coverUrlSchema, linearChallengeTotal, playerPreview, type Challenge, type ExperienceDraft, type StudioExperience, type StudioResponse } from '@questera/contracts';
 import Image from 'next/image';
-import { useEffect, useRef, useState, useTransition, type Ref } from 'react';
-import type { saveStudio } from './actions';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, useTransition, type Ref, type SetStateAction } from 'react';
+import { startPlaytest, type saveStudio } from './actions';
 import { Compass } from '../../brand';
 import { TravelFeature } from '../../travel-feature';
 import { ChallengeEditor } from './challenge-editor';
+import { RouteCanvas } from './route-canvas';
+import { RoutePreview } from './route-preview';
 
 const steps = ['Basics', 'Location', 'Story', 'Challenges', 'Play details', 'Preview'];
 const blank = (cityId: string): ExperienceDraft => ({
@@ -14,7 +17,8 @@ const blank = (cityId: string): ExperienceDraft => ({
   accessibility: '', safety: '', durationMinutes: 0, introduction: '', instructions: '', challenges: [],
 });
 
-export function Studio({ cities, experiences, save }: StudioResponse & { save: typeof saveStudio }) {
+export function Studio({ cities, experiences, save, mapsKey }: StudioResponse & { save: typeof saveStudio; mapsKey?: string }) {
+  const router = useRouter();
   const [list, setList] = useState(experiences);
   const [selected, setSelected] = useState<StudioExperience>();
   const [draft, setDraft] = useState<ExperienceDraft>();
@@ -87,6 +91,24 @@ export function Studio({ cities, experiences, save }: StudioResponse & { save: t
     });
   }
 
+  function playtest() {
+    if (!selected) return;
+    if (dirty && !window.confirm('Leave your unsaved changes and open the published playtest?')) return;
+    setErrors([]);
+    startTransition(async () => {
+      try {
+        const run = await startPlaytest(selected.id);
+        if (run) {
+          router.push(`/play/${run.id}`);
+          return;
+        }
+      } catch {
+        // Leave the creator in Studio if starting the run fails.
+      }
+      setErrors(['Unable to open the published playtest. Try again.']);
+    });
+  }
+
   function field(name: keyof Omit<ExperienceDraft, 'cityId' | 'durationMinutes' | 'challenges'>, label: string, maxLength: number, multiline = false) {
     if (!draft) return null;
     const props = {
@@ -97,8 +119,14 @@ export function Studio({ cities, experiences, save }: StudioResponse & { save: t
     return <label>{label}{multiline ? <textarea rows={4} {...props} /> : <input type={name === 'coverUrl' ? 'url' : 'text'} {...props} />}</label>;
   }
 
-  function changeChallenge(index: number, item: Challenge) {
-    if (draft) setDraft({ ...draft, challenges: draft.challenges.map((challenge, i) => i === index ? item : challenge) });
+  function changeChallenge(id: string, update: SetStateAction<Challenge>) {
+    setDraft((current) => current && {
+      ...current,
+      challenges: current.challenges.map((challenge) => {
+        if (challenge.id !== id) return challenge;
+        return typeof update === 'function' ? update(challenge) : update;
+      }),
+    });
   }
 
   function moveChallenge(index: number, offset: number) {
@@ -160,9 +188,10 @@ export function Studio({ cities, experiences, save }: StudioResponse & { save: t
               </>}
               {step === 2 && field('introduction', 'Story introduction', 4000, true)}
               {step === 3 && <>
+                {linearChallengeTotal(draft.challenges) === null && <RouteCanvas challenges={draft.challenges} />}
                 {draft.challenges.map((item, index) => (
-                  <ChallengeEditor key={item.id} {...{ item, index }} count={draft.challenges.length}
-                    change={(updated) => changeChallenge(index, updated)}
+                  <ChallengeEditor key={item.id} {...{ item, index, mapsKey }} challenges={draft.challenges}
+                    change={(updated) => changeChallenge(item.id, updated)}
                     move={(offset) => moveChallenge(index, offset)}
                     remove={() => setDraft({ ...draft, challenges: draft.challenges.filter(({ id }) => id !== item.id) })} />
                 ))}
@@ -190,6 +219,9 @@ export function Studio({ cities, experiences, save }: StudioResponse & { save: t
             <div className="studio-editor-actions">
               {step > 0 && <button type="button" disabled={pending} className="button-secondary" onClick={() => goToStep(step - 1)}>Back</button>}
               <button type="button" disabled={pending} className="button-secondary" onClick={() => persist(false)}>Save draft</button>
+              {step === steps.length - 1 && Boolean(version) && (
+                <button type="button" disabled={pending} className="button-secondary" onClick={playtest}>Playtest published version</button>
+              )}
               {step < steps.length - 1
                 ? <button type="button" disabled={pending} className="button" onClick={() => goToStep(step + 1)}>Next <span aria-hidden="true">→</span></button>
                 : <button type="button" disabled={pending} className="button" onClick={() => persist(true)}>Publish version</button>}
@@ -268,15 +300,16 @@ function Preview({ draft, city }: { draft: ExperienceDraft; city?: string }) {
           <div key={label}><dt className="font-semibold">{label}</dt><dd className="whitespace-pre-wrap">{value}</dd></div>
         ))}
       </dl>
-      <ol className="grid gap-3">
+      {linearChallengeTotal(draft.challenges) === null ? <RoutePreview challenges={draft.challenges} /> : <ol className="grid gap-3">
         {preview.challenges.map((item, index) => (
           <li key={item.id} className="studio-preview-challenge">
             <h4 className="font-semibold">{index + 1}. {item.title || 'Untitled challenge'}</h4>
+            {item.type === 'GPS' && <p className="text-sm text-muted">Players use their current location to verify this checkpoint.</p>}
             <p className="whitespace-pre-wrap">{item.instructions}</p>
             {item.options.length > 0 && <ul className="list-disc pl-5">{item.options.map((option, i) => <li key={i}>{option}</li>)}</ul>}
           </li>
         ))}
-      </ol>
+      </ol>}
     </article>
   );
 }

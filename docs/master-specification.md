@@ -546,7 +546,7 @@ Private verification configuration must be separated from player-visible informa
 
 ## 14. Progression engine
 
-Initially implement sequential progression.
+Use sequential progression by default. Gamemasters can add two-way player choices and forward transitions to create routes that converge on one finish.
 
 Example:
 
@@ -570,7 +570,7 @@ Experience completed
 
 Progression must be independent of the verification mechanism.
 
-An approved photo, correct answer or future GPS verification should all communicate completion to the same progression service.
+An approved photo, correct answer, GPS verification or route selection advances the run through the same transition logic.
 
 Suggested challenge progress states:
 
@@ -590,7 +590,6 @@ Future progression capabilities:
 - Open exploration.
 - Optional challenges.
 - Dependency-based unlocking.
-- Branching storylines.
 - Conditional progression.
 - Parallel challenges.
 - Composite completion.
@@ -598,7 +597,7 @@ Future progression capabilities:
 - Inventory-based requirements.
 - Multiple endings.
 
-Eventually, introduce a visual workflow editor inspired by n8n. Initially, use a reorderable challenge list.
+Use the reorderable challenge list to configure steps and transitions. When a route choice is present, Studio shows the route map and links each node to its challenge form. A draft preview shows how each choice leads to the next challenge.
 
 ## 15. Gamemaster experience creation
 
@@ -959,7 +958,7 @@ Acceptance criteria:
 - Implement optional challenges.
 - Implement composite verification.
 - Implement dependency-based progression.
-- Implement branching storylines.
+- Support two-way choices now and extend branching to conditional routes and multiple endings in later work.
 - Introduce multimedia and inventory where justified.
 
 ### Phase 9 — Web release and PWA

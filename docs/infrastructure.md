@@ -14,6 +14,7 @@ The initial deployment uses existing Pi hardware and free-tier services where th
 | Images and CI | GHCR and GitHub Actions | OCI digests and repository commands |
 | Local stack | Docker Compose with SeaweedFS | Independent containers and the same S3 protocol |
 | Cache | None | Database-backed polling, no Redis dependency |
+| Studio maps | Google Maps JavaScript API | Authoring map and a restricted browser key |
 
 ## Backend runtime variables
 
@@ -42,9 +43,11 @@ See [the API example](../apps/api/.env.example). Use independent values and serv
 
 `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and Clerk’s public sign-in and redirect settings are build-time browser configuration. `CLERK_SECRET_KEY` is server-only runtime configuration. `API_BASE_URL` is the server-only HTTP(S) origin and is read at request time. Set `APP_ENV=production` or `staging` for deployed builds and runtime. The API origin must be explicit and HTTPS in those environments. Changing backend hosts behind the API domain requires no frontend rebuild. Frontend hosting uses Node for SSR, server actions, route handlers and Clerk's Next proxy. Standalone output embeds traced workspace dependencies, and the image copies public and static assets. There are no Vercel-specific database, blob, cache, or image-loader dependencies. Keep streaming enabled at the proxy. If using Next image optimization or shared ISR after scaling out, review per-host Next cache behavior.
 
+`GOOGLE_MAPS_BROWSER_KEY` is optional web runtime configuration. Questera delivers the restricted key to authenticated Studio browsers. Set it in the web deployment environment, using a different key for each environment. Coordinate entry and browser geolocation work with the key unset. See [Google Maps setup](setup.md#google-maps-setup).
+
 ## PostgreSQL and PostGIS
 
-The Compose and CI target is PostgreSQL 17 with PostGIS 3. Use PostgreSQL 17 for initial managed deployment where available. Qualify other versions and their PostGIS packages by running all migrations and integration tests before cutover. Existing coordinate and distance rules are unchanged. The migration enables PostGIS for spatial queries when needed.
+The Compose and CI target is PostgreSQL 17 with PostGIS 3. Use PostgreSQL 17 for initial managed deployment where available. Qualify other versions and their PostGIS packages by running all migrations and integration tests before cutover. The GPS verifier uses PostGIS geography functions. Keep the extension schema in the runtime role’s PostgreSQL search path and grant that role schema usage.
 
 In Supabase choose Mumbai if offered for the project and use the Connect panel. For the long-running Pi, use the direct endpoint when IPv6 works or the session pooler on port 5432 for IPv4. Copy the actual hostname and pooler user from the panel. Enable SSL enforcement and supply the provider CA where needed. Use a dedicated migration role with permission to enable PostGIS, or have the provider administrator enable it first. The runtime role needs schema usage and application table rights, without provider admin privileges. Disable public Data API exposure for the application schema or explicitly revoke access by public, anon and authenticated roles, including default grants. No code uses Supabase Auth, Storage, Realtime or Edge Functions.
 

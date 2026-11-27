@@ -199,6 +199,23 @@
   font-weight: 650;
 }
 
+.studio-route-canvas {
+  height: clamp(17rem, 55vh, 30rem);
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: .875rem;
+  background: var(--color-surface);
+}
+
+.studio-route-canvas .studio-route-node {
+  width: 11.25rem;
+  padding: 0;
+  border-color: var(--color-line);
+  background: white;
+  color: var(--color-ink);
+}
+
 .studio-challenge .studio-text-action {
   min-height: 2.5rem;
   padding-inline: .25rem;
