@@ -1,3 +1,4 @@
+import { apiUrl } from '../../../api-config';
 import { auth } from '@clerk/nextjs/server';
 import { profileResponseSchema } from '@questera/contracts';
 import { redirect } from 'next/navigation';
@@ -7,8 +8,7 @@ import { AccountSettings } from './account-settings';
 
 async function loadProfile(token: string) {
   try {
-    const baseUrl = process.env.API_BASE_URL ?? 'http://127.0.0.1:3001';
-    const response = await fetch(new URL('/api/v1/me', baseUrl), {
+    const response = await fetch(apiUrl('me'), {
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
       signal: AbortSignal.timeout(5000),

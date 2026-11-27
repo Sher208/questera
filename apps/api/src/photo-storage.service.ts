@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
-import { BadRequestException, Injectable, NotFoundException, PayloadTooLargeException, ServiceUnavailableException } from '@nestjs/common';
-import { GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { BadRequestException, Injectable, NotFoundException, PayloadTooLargeException } from '@nestjs/common';
+import { ObjectMissingError, ObjectStorage } from './object-storage.js';
 import sharp from 'sharp';
 
 const maxBytes = 8 * 1024 * 1024;
@@ -17,12 +17,10 @@ function imageType(bytes: Buffer) {
 
 @Injectable()
 export class PhotoStorageService {
-  private readonly bucket = process.env.PHOTO_BUCKET;
-  private readonly region = process.env.AWS_REGION;
-  private readonly client = this.region && this.bucket ? new S3Client({ region: this.region }) : null;
+  constructor(private readonly storage: ObjectStorage) {}
 
   async decode(request: IncomingMessage) {
-    this.requireStorage();
+    this.storage.assertAvailable();
     const type = request.headers['content-type'];
     if (type !== 'image/jpeg' && type !== 'image/png' && type !== 'image/webp') throw new BadRequestException('Choose a JPEG, PNG or WebP image.');
     if (Number(request.headers['content-length']) > maxBytes) throw new PayloadTooLargeException();
@@ -47,30 +45,17 @@ export class PhotoStorageService {
   }
 
   async save(bytes: Buffer) {
-    const client = this.requireStorage();
     const objectKey = `evidence/${randomUUID()}.jpg`;
-    await client.send(new PutObjectCommand({
-      Bucket: this.bucket, Key: objectKey, Body: bytes, ContentType: 'image/jpeg',
-      ServerSideEncryption: 'AES256',
-    }), { abortSignal: AbortSignal.timeout(4000) });
+    await this.storage.put(objectKey, bytes, 'image/jpeg');
     return objectKey;
   }
 
   async read(objectKey: string) {
     try {
-      const result = await this.requireStorage().send(new GetObjectCommand({
-        Bucket: this.bucket, Key: objectKey,
-      }), { abortSignal: AbortSignal.timeout(5000) });
-      if (!result.Body) throw new NotFoundException();
-      return Buffer.from(await result.Body.transformToByteArray());
+      return await this.storage.get(objectKey);
     } catch (error) {
-      if (error instanceof NoSuchKey) throw new NotFoundException('The evidence has expired.');
+      if (error instanceof ObjectMissingError) throw new NotFoundException('The evidence has expired.');
       throw error;
     }
-  }
-
-  private requireStorage() {
-    if (!this.client) throw new ServiceUnavailableException('Private photo storage is not configured.');
-    return this.client;
   }
 }

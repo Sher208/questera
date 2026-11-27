@@ -1,25 +1,44 @@
 import 'dotenv/config';
-import { Module, VersioningType } from '@nestjs/common';
+import { ConsoleLogger, Module, VersioningType } from '@nestjs/common';
+import { RuntimeConfig } from './config.js';
 import { NestFactory } from '@nestjs/core';
 import { DatabaseService } from './database.service.js';
 import { HealthController } from './health.controller.js';
 import { ProfileController } from './profile.controller.js';
 import { SessionService } from './session.service.js';
+import { IdentityProvider } from './identity-provider.js';
+import { IdentityWebhookController } from './identity-webhook.controller.js';
 import { ProfileService } from './profile.service.js';
 import { StudioController } from './studio.controller.js';
 import { ChallengeController } from './challenge.controller.js';
+import { ObjectStorage } from './object-storage.js';
+import { S3Storage } from './s3-storage.js';
 import { PhotoStorageService } from './photo-storage.service.js';
 import { ScheduledSessionController } from './scheduled-session.controller.js';
 
-@Module({ controllers: [HealthController, ProfileController, StudioController, ChallengeController, ScheduledSessionController], providers: [DatabaseService, SessionService, ProfileService, PhotoStorageService] })
+@Module({ controllers: [HealthController, ProfileController, StudioController, ChallengeController, ScheduledSessionController, IdentityWebhookController], providers: [RuntimeConfig, DatabaseService, SessionService, { provide: IdentityProvider, useExisting: SessionService }, ProfileService, PhotoStorageService, { provide: ObjectStorage, useClass: S3Storage }] })
 class AppModule {}
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const config = new RuntimeConfig();
+  const levels = ['error', 'warn', 'log', 'debug', 'verbose', 'fatal'] as const;
+  const limits = { error: 1, warn: 2, info: 3, debug: 5 };
+  const logger = new ConsoleLogger({ json: true, logLevels: [
+    'fatal', ...levels.slice(0, limits[config.values.logLevel as keyof typeof limits]),
+  ] });
+  const app = await NestFactory.create(AppModule, { logger, rawBody: true, abortOnError: false });
+  if (config.values.corsOrigins.length) app.enableCors({ origin: config.values.corsOrigins });
   app.setGlobalPrefix('api');
   app.enableVersioning({ type: VersioningType.URI });
   app.enableShutdownHooks();
-  await app.listen(3001, '127.0.0.1');
+  const server = app.getHttpServer() as import('node:http').Server;
+  server.requestTimeout = 30_000;
+  server.headersTimeout = 10_000;
+  server.setTimeout(35_000, socket => socket.destroy());
+  await app.listen(config.values.port, config.values.host);
 }
 
-void bootstrap();
+void bootstrap().catch(error => {
+  new ConsoleLogger({ json: true }).error(error instanceof Error ? error.message : 'API startup failed');
+  process.exitCode = 1;
+});

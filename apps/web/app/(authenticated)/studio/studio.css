@@ -270,14 +270,26 @@ ul.studio-errors {
 }
 
 @media (max-width: 767px) {
+  .studio-steps {
+    min-width: 0;
+  }
+
   .studio-steps ol {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
     gap: .25rem;
+    overflow-x: auto;
+    padding: .25rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+
+  .studio-steps li {
+    flex: none;
   }
 
   .studio-steps button {
-    padding-inline: .375rem;
-    text-align: center;
+    padding-inline: .75rem;
+    white-space: nowrap;
   }
 
   .studio-workspace {

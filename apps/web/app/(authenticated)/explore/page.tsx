@@ -14,16 +14,10 @@ type PublicSession = {
   registrationOpen: boolean;
 };
 
-async function register(sessionId: string | null, form: FormData) {
+async function register(sessionId: string) {
   'use server';
-  const id = sessionId ?? form.get('sessionId');
-  const inviteCode = form.get('inviteCode');
-  if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/i.test(id)) redirect('/explore?registration=failed');
-  const response = await gameRequest(`sessions/${id}/registrations`, {
-    ...(typeof inviteCode === 'string' && { inviteCode: inviteCode.trim() }),
-  });
-  if (!response.ok) redirect('/explore?registration=failed');
-  redirect('/my-hunts');
+  const response = await gameRequest(`sessions/${sessionId}/registrations`, {});
+  redirect(response.ok ? '/my-hunts' : '/explore?registration=failed');
 }
 
 export default async function Explore({ searchParams }: {
@@ -37,8 +31,8 @@ export default async function Explore({ searchParams }: {
   const date = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
   return (
     <>
-      <PageHeading title="Explore" />
-      {registration === 'failed' && <p role="alert">Registration failed. Check the invitation, available seats, or session times.</p>}
+      <PageHeading title="Explore" action={<Link className="button-secondary" href="/explore/join">Join private hunt</Link>} />
+      {registration === 'failed' && <p role="alert" className="hunt-feedback mb-4">Registration failed. Check the available seats and session times.</p>}
       <div className="grid gap-4">
         {sessions.length === 0 && <SectionPanel title="Public hunts"><EmptyState>No public hunts are available.</EmptyState></SectionPanel>}
         {sessions.map(session => {
@@ -57,13 +51,6 @@ export default async function Explore({ searchParams }: {
           );
         })}
         {nextCursor && <Link href={`/explore?after=${nextCursor}`}>More hunts</Link>}
-        <SectionPanel className="max-w-xl" title="Join a private hunt">
-          <form className="section-body grid gap-3" action={register.bind(null, null)}>
-            <label className="grid gap-2">Session ID<input name="sessionId" className="form-field" required maxLength={36} /></label>
-            <label className="grid gap-2">Invitation code<input name="inviteCode" className="form-field" required maxLength={64} /></label>
-            <button className="button">Join private hunt</button>
-          </form>
-        </SectionPanel>
       </div>
     </>
   );

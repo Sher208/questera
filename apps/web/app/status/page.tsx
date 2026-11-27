@@ -1,3 +1,4 @@
+import { apiUrl } from '../../api-config';
 import { healthResponseSchema } from '@questera/contracts';
 import { Brand } from '../brand';
 
@@ -5,8 +6,7 @@ export const dynamic = 'force-dynamic';
 
 async function getStatus() {
   try {
-    const baseUrl = process.env.API_BASE_URL ?? 'http://127.0.0.1:3001';
-    const response = await fetch(new URL('/api/v1/health', baseUrl), {
+    const response = await fetch(apiUrl('health'), {
       cache: 'no-store',
       signal: AbortSignal.timeout(3500),
     });

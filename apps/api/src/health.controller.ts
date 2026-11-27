@@ -6,7 +6,13 @@ import { DatabaseService } from './database.service.js';
 export class HealthController {
   constructor(private readonly database: DatabaseService) {}
 
-  @Get()
+  @Get('live')
+  @Header('Cache-Control', 'no-store')
+  live() {
+    return { status: 'ok' };
+  }
+
+  @Get(['', 'ready'])
   @Header('Cache-Control', 'no-store')
   async check(): Promise<HealthResponse> {
     try {

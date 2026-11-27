@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
 
-export function PageHeading({ title, description }: { title: string; description?: string }) {
+export function PageHeading({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
-    <header className="page-heading">
+    <header className={action ? 'page-heading page-heading-actions' : 'page-heading'}>
       <div className="min-w-0">
         <h1>{title}</h1>
         {description && <p>{description}</p>}
       </div>
+      {action}
     </header>
   );
 }

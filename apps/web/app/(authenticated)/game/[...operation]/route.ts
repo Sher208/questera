@@ -1,3 +1,4 @@
+import { apiUrl } from '../../../../api-config';
 import { auth } from '@clerk/nextjs/server';
 import { clerkConfigured } from '../../../../auth-config';
 
@@ -29,7 +30,7 @@ async function forward(request: Request, { params }: { params: Promise<{ operati
     options.body = request.body;
     options.duplex = 'half';
   }
-  const upstream = await fetch(new URL(`/api/v1/${path}`, process.env.API_BASE_URL ?? 'http://127.0.0.1:3001'), options);
+  const upstream = await fetch(apiUrl(`${path}`), options);
   return new Response(upstream.body, {
     status: upstream.status,
     headers: {

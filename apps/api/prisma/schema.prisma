@@ -15,8 +15,8 @@ enum UserRole {
 }
 
 model User {
+  legacyClerkUserId String? @unique(map: "User_clerkUserId_key") @map("clerkUserId")
   id          String       @id @default(uuid()) @db.Uuid
-  clerkUserId String       @unique
   displayName String?
   role        UserRole     @default(MEMBER)
   createdAt   DateTime     @default(now())
@@ -24,6 +24,19 @@ model User {
   challengeRuns ChallengeRun[]
   hostedSessions GameSession[]
   registrations SessionRegistration[]
+  identities UserIdentity[]
+}
+
+model UserIdentity {
+  issuer          String
+  providerSubject String
+  userId          String?   @db.Uuid
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  user            User?     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([issuer, providerSubject])
+  @@index([userId])
 }
 
 model City {

@@ -25,12 +25,21 @@ export function Studio({ cities, experiences, save }: StudioResponse & { save: t
   const libraryHeading = useRef<HTMLHeadingElement>(null);
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const stepHeading = useRef<HTMLHeadingElement>(null);
+  const stepList = useRef<HTMLOListElement>(null);
   const focusTarget = useRef<typeof libraryHeading | null>(null);
   const editing = Boolean(draft);
 
   useEffect(() => {
     focusTarget.current?.current?.focus();
     focusTarget.current = null;
+
+    const list = stepList.current;
+    const current = list?.querySelector('[aria-current="step"]');
+    if (!list || !current || list.scrollWidth <= list.clientWidth) return;
+    const visible = list.getBoundingClientRect();
+    const button = current.getBoundingClientRect();
+    if (button.left - 4 < visible.left) list.scrollLeft += button.left - 4 - visible.left;
+    else if (button.right + 4 > visible.right) list.scrollLeft += button.right + 4 - visible.right;
   }, [editing, step]);
 
   const dirty = Boolean(draft && JSON.stringify(draft) !== JSON.stringify(selected?.draft ?? blank(cities[0]?.id ?? '')));
@@ -116,7 +125,7 @@ export function Studio({ cities, experiences, save }: StudioResponse & { save: t
       </header>
       <div className="studio-workspace">
         <nav aria-label="Authoring steps" className="studio-steps">
-          <ol>
+          <ol ref={stepList}>
             {steps.map((label, index) => (
               <li key={label}>
                 <button type="button" disabled={pending} aria-current={index === step ? 'step' : undefined} onClick={() => goToStep(index)}>

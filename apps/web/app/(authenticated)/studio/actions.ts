@@ -1,5 +1,6 @@
 'use server';
 
+import { apiUrl } from '../../../api-config';
 import { auth } from '@clerk/nextjs/server';
 import { studioMutationSchema, type StudioExperience, type StudioResponse } from '@questera/contracts';
 
@@ -7,8 +8,7 @@ async function studioRequest(body?: string) {
   const session = await auth();
   const token = session.isAuthenticated ? await session.getToken() : null;
   if (!token) return null;
-  const baseUrl = process.env.API_BASE_URL ?? 'http://127.0.0.1:3001';
-  return fetch(new URL('/api/v1/studio', baseUrl), {
+  return fetch(apiUrl('studio'), {
     method: body === undefined ? 'GET' : 'POST',
     body,
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
