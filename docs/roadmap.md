@@ -27,6 +27,8 @@ Phase 5 adds private S3 photo evidence, a host-only Live dashboard, manual decis
 
 Phase 6 adds GPS checkpoints to Studio and scheduled solo play. Checkpoints can coexist with other challenge types and use the same published snapshots and progression. Live Google Maps verification and the Pixel 8 field walkthrough in Bengaluru remain pending. See [setup and field verification](setup.md#phase-6-gps-checkpoints).
 
+An initial Phase 8 slice adds player-selected branches with a shared finish, a React Flow route map, a draft route preview and published playtests launched from Studio. Hints, dependency-based unlocks and composite puzzles remain planned. Competitive checkpoint cards follow team competition, and AR remains in Phase 11. See [branching verification](setup.md#player-selected-branches).
+
 ## Infrastructure rollout
 
 The repository contains portable API and web images, PostgreSQL/PostGIS and S3 integration checks, and an opt-in Pi QA configuration with private SeaweedFS on a capped filesystem. Deployment milestones still include the QA provider smoke tests, a first Pi release, and an off-site recovery drill. See [deployment](deployment.md) and [backup and recovery](backup-and-recovery.md).

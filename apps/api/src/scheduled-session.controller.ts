@@ -4,7 +4,8 @@ import {
   BadRequestException, Body, ConflictException, Controller, Get, Header, Headers,
   NotFoundException, Param, ParseUUIDPipe, Post, Query, Req, Sse, StreamableFile,
 } from '@nestjs/common';
-import { experienceDraftSchema, registerSessionSchema, scheduleSessionSchema } from '@questera/contracts';
+import { experienceDraftSchema, linearChallengeTotal, registerSessionSchema, scheduleSessionSchema } from '@questera/contracts';
+import { activeChallenge } from './challenge-progression.js';
 import { DatabaseService } from './database.service.js';
 import type { GameSession } from './generated/prisma/client.js';
 import { PhotoStorageService } from './photo-storage.service.js';
@@ -114,7 +115,7 @@ export class ScheduledSessionController {
         referencePhotos: { select: { challengeId: true, objectKey: true } },
         registrations: {
           orderBy: [{ registeredAt: 'asc' }, { playerId: 'asc' }],
-          include: { player: { select: { displayName: true } }, run: { select: { id: true, position: true } } },
+          include: { player: { select: { displayName: true } }, run: { select: { position: true, activeChallengeId: true } } },
         },
       },
     });
@@ -134,11 +135,14 @@ export class ScheduledSessionController {
         criteria: challenge?.criteria, status, answer, hasPhoto: !!photo, createdAt, reviewedAt, feedback };
     });
     return {
-      title, total: challenges.length,
-      roster: session.registrations.map(({ playerId, player, run }) => ({
-        playerId, name: player.displayName, started: !!run, completed: run?.position ?? 0,
-        challenge: run && challenges[run.position]?.title,
-      })),
+      title, total: linearChallengeTotal(challenges),
+      roster: session.registrations.map(({ playerId, player, run }) => {
+        const challenge = run && activeChallenge(challenges, run);
+        return {
+          playerId, name: player.displayName, started: !!run, completed: run?.position ?? 0,
+          finished: !!run && !challenge, challenge: challenge?.title,
+        };
+      }),
       photoChallenges: challenges.filter(item => item.type === 'PHOTO' && item.mode === 'MANUAL').map(item => ({
         id: item.id, title: item.title, referenceVersion: references.get(item.id),
       })),
@@ -209,7 +213,7 @@ export class ScheduledSessionController {
     const registrations = await this.db.sessionRegistration.findMany({
       where: { playerId },
       orderBy: [{ session: { startsAt: 'desc' } }, { sessionId: 'asc' }],
-      include: { session: { include: { version: { select: { snapshot: true } } } }, run: { select: { id: true, position: true } } },
+      include: { session: { include: { version: { select: { snapshot: true } } } }, run: { select: { id: true, position: true, activeChallengeId: true } } },
     });
     const now = new Date();
     return registrations.map(({ session, run }) => {
@@ -217,7 +221,7 @@ export class ScheduledSessionController {
       return {
         id: session.id, title, startsAt: session.startsAt, endsAt: session.endsAt,
         status: sessionStatus(session.startsAt, session.endsAt, now),
-        completed: (run?.position ?? 0) >= challenges.length,
+        completed: !!run && !activeChallenge(challenges, run),
         runId: run?.id ?? null,
       };
     });

@@ -16,4 +16,6 @@ Phase 5 adds Live to the app navigation. Gamemasters can review private evidence
 
 Phase 6 lets Gamemasters add GPS checkpoints alongside story cards, puzzles and photo challenges. Players follow the clue and request a one-time location check when they reach the area. Questera saves the verification result and keeps the checkpoint coordinates private.
 
+Studio supports hunts with player-selected routes and a shared finale. Gamemasters configure the routes in the challenge forms and inspect them in the route map or step through them in Preview. Future competitive hunts can award cards at checkpoints for optional hints, defenses and short-lived curses. AR discoveries are planned with an equivalent route for players without camera access.
+
 Questera's initial infrastructure uses an always-on API on existing hardware and independently replaceable managed services. The same gameplay accounts, private media and session data can follow the application across hosting providers. See [infrastructure](infrastructure.md).

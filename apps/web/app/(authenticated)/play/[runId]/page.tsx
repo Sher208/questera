@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { LocationSubmission } from '@questera/contracts';
+import type { Challenge, LocationSubmission, playerChallenge } from '@questera/contracts';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { gameRequest } from '../../game-api';
@@ -16,12 +16,13 @@ const challengeTypes = {
   MULTIPLE_CHOICE: 'Multiple choice',
   PHOTO: 'Photo evidence',
   GPS: 'GPS checkpoint',
-};
+  ROUTE_CHOICE: 'Route choice',
+} satisfies Record<Challenge['type'], string>;
 
-type Progress = { title: string; total: number } & (
+type Progress = { title: string; total: number | null; position: number } & (
   { completed: true } |
-  { completed: false; position: number; closed: boolean; pendingAttemptId: string | null; rejectionFeedback: string | null; rejectedAttemptId: string | null;
-    challenge: { id: string; title: string; instructions: string; type: keyof typeof challengeTypes; options: string[] } }
+  { completed: false; closed: boolean; pendingAttemptId: string | null; rejectionFeedback: string | null; rejectedAttemptId: string | null;
+    challenge: ReturnType<typeof playerChallenge> }
 );
 
 async function submit(runId: string, id: string, challengeId: string, form: FormData) {
@@ -74,7 +75,11 @@ export default async function PlayPage({ params, searchParams }: {
           <section className="grid justify-items-center gap-3 px-5 py-10 text-center sm:py-14">
             <span aria-hidden="true" className="grid size-14 place-items-center rounded-full bg-blush text-2xl font-semibold text-accent">✓</span>
             <h2 className="text-3xl font-semibold tracking-tight">Hunt complete</h2>
-            <p className="text-muted">{progress.total} of {progress.total} challenges completed.</p>
+            <p className="text-muted">
+              {progress.total === null
+                ? `${progress.position} ${progress.position === 1 ? 'challenge' : 'challenges'} completed.`
+                : `${progress.position} of ${progress.total} challenges completed.`}
+            </p>
             <Link className="button mt-3" href="/my-hunts">View My Hunts</Link>
           </section>
         </div>
@@ -91,12 +96,12 @@ export default async function PlayPage({ params, searchParams }: {
 
       <div className="mb-4 rounded-card border border-line bg-surface px-4 py-3 sm:mb-5 sm:px-6 sm:py-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
-          <span className="font-semibold">Challenge {position + 1} of {total}</span>
+          <span className="font-semibold">Challenge {position + 1}{total !== null && ` of ${total}`}</span>
           <StatusBadge tone="accent">{position} completed</StatusBadge>
         </div>
-        <progress aria-label="Challenges completed"
+        {total !== null && <progress aria-label="Challenges completed"
           className="hunt-progress"
-          value={position} max={total} />
+          value={position} max={total} />}
       </div>
 
       <SectionPanel title={challenge.title}>
@@ -127,9 +132,9 @@ export default async function PlayPage({ params, searchParams }: {
               <LocationForm key={challenge.id} challengeId={challenge.id} submit={submitLocation.bind(null, runId)} />
             ) : (
               <form className="grid gap-4" action={submit.bind(null, runId, randomUUID(), challenge.id)}>
-                {challenge.type === 'MULTIPLE_CHOICE' ? (
+                {challenge.type === 'MULTIPLE_CHOICE' || challenge.type === 'ROUTE_CHOICE' ? (
                   <fieldset className="grid min-w-0 gap-2">
-                    <legend className="mb-2 text-sm font-medium">Choose an answer</legend>
+                    <legend className="mb-2 text-sm font-medium">{challenge.type === 'ROUTE_CHOICE' ? 'Choose a route' : 'Choose an answer'}</legend>
                     {challenge.options.map(option => (
                       <label key={option} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-line px-3 py-2 has-checked:border-accent has-checked:bg-blush">
                         <input name="answer" type="radio" value={option} required className="shrink-0 accent-accent" />
@@ -143,7 +148,9 @@ export default async function PlayPage({ params, searchParams }: {
                     <input className="form-field text-base font-normal" name="answer" inputMode={challenge.type === 'NUMERIC' ? 'decimal' : 'text'} maxLength={500} required />
                   </label>
                 )}
-                <button className="button sm:justify-self-start">{challenge.type === 'STORY' ? 'Continue' : 'Submit answer'}</button>
+                <button className="button sm:justify-self-start">
+                  {challenge.type === 'STORY' || challenge.type === 'ROUTE_CHOICE' ? 'Continue' : 'Submit answer'}
+                </button>
               </form>
             )}
         </div>

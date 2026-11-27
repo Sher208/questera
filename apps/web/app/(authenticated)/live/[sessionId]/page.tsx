@@ -11,8 +11,8 @@ type Activity = {
 };
 type Snapshot = {
   title: string;
-  total: number;
-  roster: { playerId: string; name: string | null; started: boolean; completed: number; challenge?: string }[];
+  total: number | null;
+  roster: { playerId: string; name: string | null; started: boolean; completed: number; finished: boolean; challenge?: string }[];
   photoChallenges: { id: string; title: string; referenceVersion?: string }[];
   queue: (Activity & { challengeId: string; criteria?: string; hasPhoto: boolean; answer: string | null })[];
   activity: Activity[];
@@ -40,7 +40,7 @@ export default async function SessionLivePage({ params, searchParams }: {
   const snapshot: Snapshot = await response.json();
   const { review: result } = await searchParams;
   const time = new Intl.DateTimeFormat('en-IN', { timeStyle: 'short', timeZone: 'Asia/Kolkata' });
-  const completed = snapshot.roster.filter(player => player.started && player.completed >= snapshot.total).length;
+  const completed = snapshot.roster.filter(player => player.finished).length;
   const stats = [
     { label: 'Awaiting review', value: snapshot.queue.length, accent: snapshot.queue.length > 0 },
     { label: 'Registered players', value: snapshot.roster.length },
@@ -138,12 +138,16 @@ export default async function SessionLivePage({ params, searchParams }: {
                 <li key={player.playerId} className="grid gap-2 px-4 py-3 sm:px-5">
                   <div className="flex items-baseline justify-between gap-3 text-sm">
                     <span className="min-w-0 wrap-break-word font-semibold">{player.name ?? 'Player'}</span>
-                    <span className="shrink-0 text-muted tabular-nums">{player.completed}/{snapshot.total}</span>
+                    <span className="shrink-0 text-muted tabular-nums">
+                      {player.completed}{snapshot.total === null ? ' completed' : `/${snapshot.total}`}
+                    </span>
                   </div>
-                  <progress aria-label={`Challenges completed by ${player.name ?? 'player'}`}
+                  {snapshot.total !== null && <progress aria-label={`Challenges completed by ${player.name ?? 'player'}`}
                     className="hunt-progress"
-                    value={player.completed} max={snapshot.total} />
-                  <p className="wrap-break-word text-xs text-muted">{player.challenge ?? (player.started ? 'Complete' : 'Awaiting start')}</p>
+                    value={player.completed} max={snapshot.total} />}
+                  <p className="wrap-break-word text-xs text-muted">
+                    {player.finished ? 'Complete' : player.challenge ?? (player.started ? 'In progress' : 'Awaiting start')}
+                  </p>
                 </li>
               ))}
             </ul>

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { clerkConfigured } from '../../../auth-config';
 import { loadStudio, saveStudio } from './actions';
 import { Studio } from './studio';
+import '@xyflow/react/style.css';
 import './studio.css';
 
 export default async function StudioPage() {

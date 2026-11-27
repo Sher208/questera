@@ -1,12 +1,15 @@
 'use client';
 
-import { coverUrlSchema, playerPreview, type Challenge, type ExperienceDraft, type StudioExperience, type StudioResponse } from '@questera/contracts';
+import { coverUrlSchema, linearChallengeTotal, playerPreview, type Challenge, type ExperienceDraft, type StudioExperience, type StudioResponse } from '@questera/contracts';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition, type Ref, type SetStateAction } from 'react';
-import type { saveStudio } from './actions';
+import { startPlaytest, type saveStudio } from './actions';
 import { Compass } from '../../brand';
 import { TravelFeature } from '../../travel-feature';
 import { ChallengeEditor } from './challenge-editor';
+import { RouteCanvas } from './route-canvas';
+import { RoutePreview } from './route-preview';
 
 const steps = ['Basics', 'Location', 'Story', 'Challenges', 'Play details', 'Preview'];
 const blank = (cityId: string): ExperienceDraft => ({
@@ -15,6 +18,7 @@ const blank = (cityId: string): ExperienceDraft => ({
 });
 
 export function Studio({ cities, experiences, save, mapsKey }: StudioResponse & { save: typeof saveStudio; mapsKey?: string }) {
+  const router = useRouter();
   const [list, setList] = useState(experiences);
   const [selected, setSelected] = useState<StudioExperience>();
   const [draft, setDraft] = useState<ExperienceDraft>();
@@ -84,6 +88,24 @@ export function Studio({ cities, experiences, save, mapsKey }: StudioResponse & 
       setDraft(experience.draft);
       setList((current) => [experience, ...current.filter(({ id }) => id !== experience.id)]);
       setStatus(publish ? `Version ${experience.publishedVersion} published.` : 'Draft saved.');
+    });
+  }
+
+  function playtest() {
+    if (!selected) return;
+    if (dirty && !window.confirm('Leave your unsaved changes and open the published playtest?')) return;
+    setErrors([]);
+    startTransition(async () => {
+      try {
+        const run = await startPlaytest(selected.id);
+        if (run) {
+          router.push(`/play/${run.id}`);
+          return;
+        }
+      } catch {
+        // Leave the creator in Studio if starting the run fails.
+      }
+      setErrors(['Unable to open the published playtest. Try again.']);
     });
   }
 
@@ -166,8 +188,9 @@ export function Studio({ cities, experiences, save, mapsKey }: StudioResponse & 
               </>}
               {step === 2 && field('introduction', 'Story introduction', 4000, true)}
               {step === 3 && <>
+                {linearChallengeTotal(draft.challenges) === null && <RouteCanvas challenges={draft.challenges} />}
                 {draft.challenges.map((item, index) => (
-                  <ChallengeEditor key={item.id} {...{ item, index, mapsKey }} count={draft.challenges.length}
+                  <ChallengeEditor key={item.id} {...{ item, index, mapsKey }} challenges={draft.challenges}
                     change={(updated) => changeChallenge(item.id, updated)}
                     move={(offset) => moveChallenge(index, offset)}
                     remove={() => setDraft({ ...draft, challenges: draft.challenges.filter(({ id }) => id !== item.id) })} />
@@ -196,6 +219,9 @@ export function Studio({ cities, experiences, save, mapsKey }: StudioResponse & 
             <div className="studio-editor-actions">
               {step > 0 && <button type="button" disabled={pending} className="button-secondary" onClick={() => goToStep(step - 1)}>Back</button>}
               <button type="button" disabled={pending} className="button-secondary" onClick={() => persist(false)}>Save draft</button>
+              {step === steps.length - 1 && Boolean(version) && (
+                <button type="button" disabled={pending} className="button-secondary" onClick={playtest}>Playtest published version</button>
+              )}
               {step < steps.length - 1
                 ? <button type="button" disabled={pending} className="button" onClick={() => goToStep(step + 1)}>Next <span aria-hidden="true">→</span></button>
                 : <button type="button" disabled={pending} className="button" onClick={() => persist(true)}>Publish version</button>}
@@ -274,7 +300,7 @@ function Preview({ draft, city }: { draft: ExperienceDraft; city?: string }) {
           <div key={label}><dt className="font-semibold">{label}</dt><dd className="whitespace-pre-wrap">{value}</dd></div>
         ))}
       </dl>
-      <ol className="grid gap-3">
+      {linearChallengeTotal(draft.challenges) === null ? <RoutePreview challenges={draft.challenges} /> : <ol className="grid gap-3">
         {preview.challenges.map((item, index) => (
           <li key={item.id} className="studio-preview-challenge">
             <h4 className="font-semibold">{index + 1}. {item.title || 'Untitled challenge'}</h4>
@@ -283,7 +309,7 @@ function Preview({ draft, city }: { draft: ExperienceDraft; city?: string }) {
             {item.options.length > 0 && <ul className="list-disc pl-5">{item.options.map((option, i) => <li key={i}>{option}</li>)}</ul>}
           </li>
         ))}
-      </ol>
+      </ol>}
     </article>
   );
 }

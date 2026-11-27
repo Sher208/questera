@@ -16,7 +16,7 @@ Next.js serves Studio at `/studio`. Its Server Actions relay draft saves and pub
 
 PostgreSQL stores city configuration, the current experience draft and numbered publication snapshots. The draft and snapshot use JSONB to preserve challenge order and type-specific configuration. Saves include the draft revision, which the API checks alongside ownership in the update. Publication validates the complete draft and creates a snapshot in the same transaction as the revision and version increment. Future sessions can reference the composite experience/version key.
 
-Studio’s author-only preview uses a projection that omits expected answers, tolerance, reviewer criteria and GPS checkpoint settings. Drafts and snapshots remain behind author authorization. Cover images use optional public HTTPS URLs loaded by the browser. Gameplay, session discovery and private media uploads enter in later phases.
+Studio’s author-only preview uses a projection that omits expected answers, tolerance, reviewer criteria and GPS checkpoint settings. Drafts and snapshots remain behind author authorization. Cover images use optional public HTTPS URLs loaded by the browser.
 
 ## Web presentation
 
@@ -26,7 +26,7 @@ The authenticated avatar menu opens `/profile` for account management. Questera 
 
 ### Challenge engine
 
-The Phase 3 playtest API lets the experience owner start a private run pinned to a published version. It exposes only the current challenge through the progress endpoint. Attempts use client-generated UUIDs for retries. PostgreSQL locks the run during submission and review so the attempt status and sequential progress commit together. Text matching trims whitespace and ignores case. Numeric answers use the published tolerance. Multiple-choice answers must match a published option.
+The playtest API lets the experience owner start or resume a private run pinned to a published version. It exposes only the current challenge through the progress endpoint. Attempts use client-generated UUIDs for retries. PostgreSQL locks the run during submission and review so the attempt status and progress commit together. Text matching trims whitespace and ignores case. Numeric answers use the published tolerance. Multiple-choice answers must match a published option.
 
 Playtest commands and progress reads use HTTP. Phase 5 will use authenticated HTTP for uploads, submissions and review decisions. PostgreSQL stores the submission and review state. After a commit, session-scoped SSE notifies the Gamemaster and the affected player to refresh their authorized views. The client refreshes the session snapshot on connect and reconnect. Private evidence is retrieved separately through authorized media access. Phase 7 extends the dashboard to shared team progress.
 
@@ -47,6 +47,12 @@ The hosted dashboard reads the roster, queue and recent activity from PostgreSQL
 Studio stores the checkpoint coordinates, discovery radius and maximum reported location error in the private draft and its immutable publication snapshot. Google Maps loads in the authoring editor on demand. Players see the active challenge title and clue and send a single browser reading through a Next.js server action to the authorized run endpoint.
 
 The API locks the run, authorizes its player, checks session timing and the active checkpoint, and accepts one well-formed location check per run every five seconds. Readings can be at most 30 seconds old or five seconds ahead of the server clock. Once the reported accuracy meets the configured threshold, PostGIS compares the reading against the radius in meters. The attempt stores its result and server timestamp. A successful attempt advances the run in the same transaction. Retrying the same attempt ID on the same checkpoint returns its saved result, even after advancing. The API discards the submitted coordinates, accuracy and device timestamp after verification and returns a result code without distance or direction. Browser location is suitable for casual gameplay and can be spoofed.
+
+## Player-selected branching
+
+Challenge order determines the start and the default transition to the following challenge. Authors can select a later challenge as the destination on completion. A `ROUTE_CHOICE` offers two labeled destinations. Publication requires distinct labels, distinct destinations, forward-only transitions and a reachable path to every challenge. The last challenge is the shared finish. Studio uses React Flow to show the same routes authors configure in the forms, and the draft preview follows those transitions when authors simulate completion or choose a route.
+
+Questera resolves the destination from the run's immutable snapshot. Route submissions use the existing attempt endpoint with `answer` set to the selected label. Player progress returns the active challenge and its available labels. Future clues and destination IDs stay in the private snapshot. The run transaction records the attempt, increments the completed challenge count in `position`, and sets `activeChallengeId` to the next challenge. A zero count starts at the first challenge and a null active ID after the first completion marks the finish. The migration backfills active IDs for existing in-progress runs. Play and Live show actual completed counts for branching hunts, and My Hunts uses the run's finish state.
 
 ## Portable deployment
 

@@ -122,6 +122,21 @@ Apply migrations with `pnpm --filter @questera/api exec prisma migrate deploy` a
 
 Run `pnpm lint`, `pnpm typecheck` and `pnpm build` for workspace checks.
 
+### Player-selected branches
+
+Apply `20261128000000_branching_progress` with `pnpm --filter @questera/api exec prisma migrate deploy` before starting the updated API. No new environment settings are required.
+
+1. In Studio, create five challenges in order named Welcome, Choose a trail, River, Garden and Finale. Use **Route choice** for Choose a trail. Set the two labels and destinations to River and Garden. Set River's **On completion** to Finale. Garden can use the default next challenge.
+2. Check that the route map shows both branches and a shared finale. Select a node to focus its form. In Preview, simulate completion and take one route to the finale. Restart the preview and take the other route.
+3. Save an incomplete draft with a missing route destination. Confirm publication rejects it. Restore the destination and try moving it before the choice. Confirm publication rejects the backward connection. Restore the order and publish.
+4. Select **Playtest published version** and play one route. To play the other through the API and UI, use a new scheduled run or publish another version for a fresh owner playtest. Confirm the unchosen clue stays hidden and Play, My Hunts and Live report the finish after four completed challenges.
+5. At the choice, send `POST /challenge-runs/<runId>/attempts` with a fresh `id`, the current `challengeId` and `answer` set to the chosen label. Confirm an unknown label returns 400, an unchanged retry returns the saved attempt, and changing the label with the same attempt ID returns 409. With two different attempt IDs submitted concurrently, confirm one choice succeeds and the other returns 409.
+6. For migration verification, create linear runs at start, mid-hunt and completion on a disposable database before applying the migration. Confirm the mid-hunt run receives the UUID at its saved position and the other two still open at the start and completion screens respectively.
+
+Local verification applied all ten migrations to disposable PostGIS and checked the linear run backfill separately. A Nest HTTP walkthrough with fixture identities exercised both routes, concurrent submissions, version pinning, manual review, GPS, and the completion states returned by My Hunts and Live. A Chrome walkthrough with Studio fixture data checked the map, both draft previews and the layout at 375 px. Clerk sign-in and an outdoor playtest were outside these checks.
+
+Run `pnpm lint`, `pnpm typecheck`, and `pnpm build` after changes. In the local verification environment, Turbopack could not bind its CSS worker port. The API build and `pnpm --filter @questera/web exec next build --webpack` verified the production builds.
+
 ### Scheduled sessions API
 
 Apply migrations with `pnpm --filter @questera/api exec prisma migrate deploy`. With the API running, use Clerk bearer tokens and the `http://127.0.0.1:3001/api/v1` base URL.
