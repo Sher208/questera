@@ -59,7 +59,7 @@
   }
 
   .app-sidebar {
-    @apply flex min-h-16 items-center justify-between gap-3 px-4 py-2 sm:px-6;
+    @apply grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-2 sm:px-6;
   }
 
   .app-main {
@@ -225,8 +225,8 @@
     box-shadow: 0 -4px 18px #14281d09;
   }
 
-  .nav-groups, .nav-group ul { @apply grid grid-cols-2; }
-  .nav-group-label { @apply hidden; }
+  .nav-items { @apply grid grid-cols-2; }
+  .navigation[data-workspace="gamemaster"] .nav-items { @apply grid-cols-3; }
 
   .nav-link {
     @apply m-1 flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-control
@@ -238,10 +238,11 @@
   .nav-icon { @apply size-5 shrink-0; }
 
   .header-account {
-    @apply flex items-center gap-2;
+    @apply col-start-2 row-start-1 flex items-center justify-self-end gap-2;
   }
 
-  .header-account-label { @apply hidden; }
+  .app-sidebar > .brand { @apply col-start-1 row-start-1; }
+  .sidebar-toggle { display: none; }
 
   @media (min-width: 48rem) {
     html { scroll-padding-block-end: 1rem; }
@@ -255,42 +256,76 @@
     .app-sidebar {
       position: sticky;
       top: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      justify-content: flex-start;
-      gap: 2rem;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+      gap: 0;
       align-self: start;
       height: 100dvh;
       overflow-y: auto;
-      padding: 1.5rem 1rem 1rem;
+      padding: .75rem 1rem 1rem;
       border: 0;
       border-inline-end: 1px solid var(--color-line);
     }
 
-    .app-sidebar .brand { margin-inline-start: .5rem; }
+    .sidebar-toggle {
+      display: inline-grid;
+      grid-column: 1;
+      grid-row: 4;
+      justify-self: end;
+    }
+
+    .sidebar-toggle svg { @apply size-4; }
     .app-main { padding-block: 2.5rem; }
 
     .navigation {
       position: static;
+      grid-column: 1 / -1;
+      grid-row: 2;
+      margin-block: 1.25rem;
       padding: 0;
       border: 0;
       box-shadow: none;
     }
 
-    .nav-groups { grid-template-columns: 1fr; gap: 1.5rem; }
-    .nav-group ul { grid-template-columns: 1fr; gap: .25rem; }
-    .nav-group-label { @apply mb-1.5 block px-3 text-xs font-semibold text-muted; }
+    .navigation[data-workspace] .nav-items {
+      grid-template-columns: 1fr;
+      gap: .25rem;
+    }
 
     .nav-link {
       @apply m-0 min-h-11 flex-row justify-start gap-2.5 px-3 text-sm;
     }
 
     .header-account {
-      @apply mt-auto border-t border-line pt-3;
+      @apply col-span-full row-start-5 justify-self-stretch border-t border-line pt-1;
     }
 
-    .header-account-label { @apply block text-sm font-semibold; }
+    .app-shell[data-sidebar-collapsed="true"] {
+      grid-template-columns: 4.75rem minmax(0, 1fr);
+    }
+
+    [data-sidebar-collapsed="true"] .app-sidebar { padding-inline: .625rem; }
+    [data-sidebar-collapsed="true"] .app-sidebar > :is(.brand, .sidebar-toggle) { justify-self: center; }
+
+    [data-sidebar-collapsed="true"] :is(.brand-wordmark, .nav-label) {
+      @apply sr-only;
+    }
+
+    [data-sidebar-collapsed="true"] .nav-link { justify-content: center; padding-inline: 0; }
+    [data-sidebar-collapsed="true"] .header-account { justify-content: center; }
+  }
+
+  .session-tabs {
+    @apply flex flex-wrap gap-1 border-b border-line pb-2;
+  }
+
+  .session-tab {
+    @apply inline-flex min-h-11 items-center gap-1.5 rounded-control px-2.5 text-sm
+      font-medium text-muted hover:bg-surface hover:text-ink sm:px-3;
+  }
+
+  .session-tab[aria-current="page"] {
+    @apply bg-tint font-semibold text-accent-pressed;
   }
 
   .travel-feature {

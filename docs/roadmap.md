@@ -29,6 +29,10 @@ Phase 6 adds GPS checkpoints to Studio and scheduled solo play. Checkpoints can 
 
 Phase 7 adds team invitations, shared runs, Live progress and review, fastest-finish standings, and administrator moderation. Captains can share a team code or send in-app requests when creating a team or adding teammates. Invitees respond in My Hunts. In Studio, hosts schedule and share sessions directly from the published experience card. They choose solo or team play, completion only or fastest finish, and a review period. See [Phase 7 setup and verification](setup.md#phase-7-teams-and-competition).
 
+## Gamemaster workspace
+
+Player and Gamemaster navigation now use separate workspaces on the same account. Gamemaster Overview shows upcoming and active hunts and sessions with an open review period. Each hosted session has Setup, Review, Roster and Activity views, with Results for ranked hunts. Setup brings timing, sharing and reference photos together. Player check-in and host announcements are future host tools.
+
 ## Infrastructure rollout
 
 The repository contains portable API and web images, PostgreSQL/PostGIS and S3 integration checks, and an opt-in Pi QA configuration with private SeaweedFS on a capped filesystem. Deployment milestones still include the QA provider smoke tests, a first Pi release, and an off-site recovery drill. See [deployment](deployment.md) and [backup and recovery](backup-and-recovery.md).

@@ -1,46 +1,65 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Activity, ClipboardList, Compass, Pencil } from 'lucide-react';
+import { CalendarDays, ClipboardList, Compass, Gamepad2, LayoutDashboard, Pencil, Settings2 } from 'lucide-react';
 
-const groups = [
-  { label: 'Play', links: [
-    { slug: 'explore', name: 'Explore', icon: Compass },
-    { slug: 'my-hunts', name: 'My Hunts', icon: ClipboardList },
-  ] },
-  { label: 'Host', links: [
-    { slug: 'studio', name: 'Studio', icon: Pencil },
-    { slug: 'live', name: 'Live', icon: Activity },
-  ] },
-];
+export const workspaces = {
+  player: {
+    name: 'Player',
+    href: '/explore',
+    icon: Gamepad2,
+    links: [
+      { href: '/explore', name: 'Explore', icon: Compass },
+      { href: '/my-hunts', name: 'My Hunts', icon: ClipboardList },
+    ],
+  },
+  gamemaster: {
+    name: 'Gamemaster',
+    href: '/gamemaster',
+    icon: Settings2,
+    links: [
+      { href: '/gamemaster', name: 'Overview', icon: LayoutDashboard },
+      { href: '/studio', name: 'Studio', icon: Pencil },
+      { href: '/live', name: 'Sessions', icon: CalendarDays },
+    ],
+  },
+};
 
-export function Navigation() {
-  const pathname = usePathname();
+type Workspace = keyof typeof workspaces;
+
+function within(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function workspaceFor(pathname: string): Workspace {
+  return workspaces.gamemaster.links.some(({ href }) => within(pathname, href)) ? 'gamemaster' : 'player';
+}
+
+export function Navigation({ collapsed, pathname, workspace }: {
+  collapsed: boolean;
+  pathname: string;
+  workspace: Workspace;
+}) {
+  const { name, links } = workspaces[workspace];
+
   return (
-    <nav aria-label="Main navigation" className="navigation">
-      <div className="nav-groups">
-        {groups.map(({ label, links }) => (
-          <div className="nav-group" key={label}>
-            <p className="nav-group-label">{label}</p>
-            <ul aria-label={label}>
-              {links.map(({ slug, name, icon: Icon }) => {
-                const href = `/${slug}`;
-                const active = pathname === href || pathname.startsWith(`${href}/`)
-                  || (slug === 'my-hunts' && pathname.startsWith('/play/'));
-                return (
-                  <li key={href}>
-                    <Link href={href} aria-current={active ? 'page' : undefined} className="nav-link">
-                      <Icon aria-hidden="true" className="nav-icon" />
-                      {name}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </div>
-    </nav>
+    <>
+      <nav id="app-navigation" aria-label={`${name} navigation`} className="navigation" data-workspace={workspace}>
+        <ul className="nav-items">
+          {links.map(({ href, name, icon: Icon }) => {
+            const active = within(pathname, href) || (href === '/my-hunts' && pathname.startsWith('/play/'));
+            return (
+              <li key={href}>
+                <Link href={href} aria-current={active ? 'page' : undefined} className="nav-link"
+                  title={collapsed ? name : undefined}>
+                  <Icon aria-hidden="true" className="nav-icon" />
+                  <span className="nav-label">{name}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </>
   );
 }

@@ -32,7 +32,7 @@ export default async function SessionModeration({ searchParams }: { searchParams
   const { sessions, nextCursor }: { sessions: ModerationSession[]; nextCursor: string | null } = await response.json();
   return (
     <>
-      <BackLink href="/live">Live sessions</BackLink>
+      <BackLink href="/live">Sessions</BackLink>
       <PageHeading title="Session moderation" />
       <div className="grid gap-4">
         {!sessions.length && <SectionPanel title="Scheduled sessions"><EmptyState>No sessions on this page.</EmptyState></SectionPanel>}

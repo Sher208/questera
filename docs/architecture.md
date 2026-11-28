@@ -20,9 +20,9 @@ Studio’s author-only preview uses a projection that omits expected answers, to
 
 ## Web presentation
 
-Public and authenticated routes share the Tailwind theme and component styles in `apps/web/app/globals.css`. Server and client routes reuse the headings, panels, empty states and status badges in `page-ui.tsx`, plus the shared button and form styles. Web routes import icons directly from Lucide React. Authenticated navigation groups player and host routes in a sidebar from 768 CSS pixels and uses a safe-area-aware bottom bar on smaller screens. Explore uses the Bengaluru destination artwork and shows registration, timing and meeting details in hunt cards. Studio uses the same form styles and keeps its editor layout local to the route.
+Public and authenticated routes share the Tailwind theme and component styles in `apps/web/app/globals.css`. Server and client routes reuse the headings, panels, empty states and status badges in `page-ui.tsx`, plus the shared button and form styles. Web routes import icons directly from Lucide React. The signed-in account menu provides Player and Gamemaster workspace links. The current route determines the workspace, including direct links to Studio and Sessions. Each workspace has its own destinations in the collapsible desktop sidebar and safe-area-aware mobile bottom bar. A browser cookie stores the desktop sidebar preference for server rendering. Explore uses the Bengaluru destination artwork and shows registration, timing and meeting details in hunt cards. Studio uses the same form styles and keeps its editor layout local to the route.
 
-The authenticated avatar menu opens `/profile` for account management. Questera renders the account UI using the signed-in Clerk user and session resources. Clerk handles name updates and device sign-out. The page loads Questera capabilities independently from `GET /api/v1/me`.
+The authenticated avatar menu provides workspace navigation and account management. Questera renders the account UI using the signed-in Clerk user and session resources. Clerk handles name updates and device sign-out. The page loads Questera capabilities independently from `GET /api/v1/me`.
 
 ### Challenge engine
 
@@ -40,7 +40,7 @@ Each solo registration can create one challenge run for its own session, even wh
 
 The web app forwards same-origin upload and media requests to NestJS with a Clerk session token. NestJS authorizes the run or hosted session before reading image bytes. PostgreSQL binds each evidence object to a specific run and attempt. A run row lock serializes submissions, reviews and progression. S3 writes use unique object keys, and lifecycle expiration removes objects left behind by failed commits or replaced references. Gamemaster reference photos belong to a hosted session and a manual photo challenge in its pinned version.
 
-The hosted dashboard reads the roster, queue and recent activity from PostgreSQL. Player and host SSE connections authorize an initial snapshot, compare committed snapshots every 2.5 seconds and send refresh signals when state changes. The browser reloads its authorized view on each signal and initial connection. Streams reconnect periodically to renew the Clerk session token. Evidence bytes are fetched separately from the authenticated media routes.
+Gamemaster Overview and Sessions use the authenticated hosted-session list with server-derived status, review deadlines and seat counts. The hosted session page reads timing, meeting point, roster, queue and recent activity through the host-only live snapshot. Upcoming sessions open in Setup, active sessions and open review periods open in Review, and finished sessions open their standings or roster. The session page shows the appropriate sharing controls based on server-side registration timing and visibility. Player and host SSE connections authorize an initial snapshot, compare committed snapshots every 2.5 seconds and send refresh signals when state changes. The browser reloads its authorized view on each signal and initial connection. Streams reconnect periodically to renew the Clerk session token. Evidence bytes are fetched separately from the authenticated media routes.
 
 ## Phase 6 GPS checkpoints
 
@@ -50,7 +50,7 @@ The API locks the run, authorizes its player, checks session timing and the acti
 
 ## Phase 7 teams, standings and moderation
 
-The Schedule hunt action on a published Studio card pins the latest published version. Session options record participation format, competition policy and review minutes. The card also links to sessions open for registration. A public join key is the session ID. A private join key combines the session ID and invitation code with a dot. Hosts can replace a private code while registration is open. The replacement updates the stored digest under the same session lock used by registration and preserves existing registrations.
+The Schedule hunt action on a published Studio card pins the latest published version. Session options record participation format, competition policy and review minutes. The card also links to sessions open for registration. Hosts select the session and use Setup to copy or replace a key. A public join key is the session ID. A private join key combines the session ID and invitation code with a dot. Hosts can replace a private code while registration is open. The replacement updates the stored digest under the same session lock used by registration and preserves existing registrations.
 
 Each participant registers for an individual seat. For team sessions, the registration also records team membership. The team captain is a registered participant and can issue a reusable code that replaces any previous code. PostgreSQL stores its digest. A pre-kickoff team's roster locks at kickoff. When late entry is enabled, a new team formed during play can accept members until its first start or session close, whichever comes first.
 

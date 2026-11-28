@@ -68,6 +68,46 @@ export const moderateSessionSchema = z.object({
 export type Participation = z.infer<typeof participationSchema>;
 export type Competition = z.infer<typeof competitionSchema>;
 export type SessionStatus = 'UPCOMING' | 'ACTIVE' | 'CLOSED' | 'CANCELLED';
+
+export type HostedSession = {
+  id: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  reviewEndsAt: string;
+  status: SessionStatus;
+  visibility: z.infer<typeof scheduleSessionSchema>['visibility'];
+  format: Participation;
+  competition: Competition;
+  registeredPlayers: number;
+  capacity: number;
+  reviewOpen: boolean;
+};
+
+export type HostedActivity = {
+  id: string;
+  runId: string;
+  player: string | null;
+  team?: string;
+  challenge?: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
+  createdAt: string;
+  reviewedAt: string | null;
+  feedback: string | null;
+};
+
+export type HostedSessionSnapshot = HostedSession & {
+  total: number;
+  meetingPoint: string;
+  unlisted: boolean;
+  registrationOpen: boolean;
+  standings: Standings | null;
+  roster: { id: string; name: string; members: string[]; started: boolean; completed: number; challenge?: string }[];
+  photoChallenges: { id: string; title: string; referenceVersion?: string }[];
+  queue: (HostedActivity & { challengeId: string; criteria?: string; hasPhoto: boolean; answer: string | null })[];
+  activity: HostedActivity[];
+};
+
 export type Standings = {
   state: 'PROVISIONAL' | 'FINAL';
   reviewEndsAt: string;

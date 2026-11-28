@@ -13,7 +13,7 @@ export function ScheduleForm({ schedule }: { schedule: (state: ScheduleState, fo
       <div className="section-body grid gap-4">
         <p>Players can paste this key in Explore → Join with a hunt key.</p>
         <CopyCode label="Hunt key" value={`${state.id}.${state.inviteCode}`} />
-        <Link className="button justify-self-start" href={`/live/${state.id}`}>Open Live</Link>
+        <Link className="button justify-self-start" href={`/live/${state.id}`}>Open session</Link>
       </div>
     );
   }

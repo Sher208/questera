@@ -4,14 +4,25 @@ import {
   BadRequestException, Body, ConflictException, Controller, Get, Header, Headers,
   NotFoundException, Param, ParseUUIDPipe, Post, Query, Req, Sse, StreamableFile,
 } from '@nestjs/common';
-import { experienceDraftSchema, registerSessionSchema, scheduleSessionSchema } from '@questera/contracts';
+import { experienceDraftSchema, registerSessionSchema, scheduleSessionSchema,
+  type HostedActivity, type HostedSession, type HostedSessionSnapshot } from '@questera/contracts';
 import { DatabaseService } from './database.service.js';
-import type { Prisma } from './generated/prisma/client.js';
+import type { GameSession, Prisma } from './generated/prisma/client.js';
 import { PhotoStorageService } from './photo-storage.service.js';
 import { snapshotEvents } from './snapshot-events.js';
 import { ProfileService } from './profile.service.js';
 import { inviteDigest, lockSession, registrationOpen, requireRegistrationOpen, reviewEndsAt, sessionStatus, teamRosterLocked } from './session-policy.js';
 import { sessionRoster, standingsFor } from './session-standings.js';
+
+function hostedSession(session: GameSession, title: string, registeredPlayers: number, now: Date): HostedSession {
+  const deadline = reviewEndsAt(session);
+  return {
+    id: session.id, title, startsAt: session.startsAt.toISOString(), endsAt: session.endsAt.toISOString(),
+    status: sessionStatus(session, now), visibility: session.visibility, format: session.format,
+    competition: session.competition, capacity: session.capacity, registeredPlayers,
+    reviewEndsAt: deadline.toISOString(), reviewOpen: !session.cancelledAt && now < deadline,
+  };
+}
 
 @Controller({ path: 'sessions', version: '1' })
 export class ScheduledSessionController {
@@ -96,13 +107,11 @@ export class ScheduledSessionController {
     const { id: hostId } = await this.profiles.getProfile(auth);
     const sessions = await this.db.gameSession.findMany({
       where: { hostId }, orderBy: { startsAt: 'desc' },
-      include: { version: { select: { snapshot: true } } },
+      include: { version: { select: { snapshot: true } }, _count: { select: { registrations: true } } },
     });
     const now = new Date();
-    return sessions.map(session => ({
-      id: session.id, startsAt: session.startsAt, endsAt: session.endsAt,
-      status: sessionStatus(session, now), title: experienceDraftSchema.parse(session.version.snapshot).title,
-    }));
+    return sessions.map(session =>
+      hostedSession(session, experienceDraftSchema.parse(session.version.snapshot).title, session._count.registrations, now));
   }
 
   @Get(':id/live')
@@ -115,7 +124,7 @@ export class ScheduledSessionController {
     return this.db.$transaction(tx => this.liveSnapshot(tx, id, hostId));
   }
 
-  private async liveSnapshot(tx: Prisma.TransactionClient, id: string, hostId: string) {
+  private async liveSnapshot(tx: Prisma.TransactionClient, id: string, hostId: string): Promise<HostedSessionSnapshot> {
     const session = await lockSession(tx, id, 'snapshot');
     if (!session || session.hostId !== hostId) throw new NotFoundException();
     const now = new Date();
@@ -123,7 +132,7 @@ export class ScheduledSessionController {
       where: { experienceId_number: { experienceId: session.experienceId, number: session.versionNumber } },
       select: { snapshot: true },
     });
-    const { title, challenges } = experienceDraftSchema.parse(snapshot);
+    const { title, meetingPoint, challenges } = experienceDraftSchema.parse(snapshot);
     const referencePhotos = await tx.sessionReferencePhoto.findMany({
       where: { sessionId: id }, select: { challengeId: true, objectKey: true },
     });
@@ -140,27 +149,28 @@ export class ScheduledSessionController {
         run: { select: { team: { select: { name: true } } } },
       },
     });
-    const reviewOpen = !session.cancelledAt && now < reviewEndsAt(session);
+    const summary = hostedSession(session, title, registeredPlayers, now);
     const activity = attempts.map(({ runId, id, run, submittedBy, challengeId, status, answer, photo, createdAt, reviewedAt, feedback }) => {
       const challenge = challenges.find(item => item.id === challengeId);
+      const visibleStatus: HostedActivity['status'] = status === 'PENDING' && !summary.reviewOpen ? 'EXPIRED' : status;
       return { runId, id, challengeId, player: submittedBy.displayName, team: run.team?.name, challenge: challenge?.title,
-        criteria: challenge?.criteria, status: status === 'PENDING' && !reviewOpen ? 'EXPIRED' : status,
-        answer, hasPhoto: !!photo, createdAt, reviewedAt, feedback };
+        criteria: challenge?.criteria, status: visibleStatus, answer, hasPhoto: !!photo,
+        createdAt: createdAt.toISOString(), reviewedAt: reviewedAt?.toISOString() ?? null, feedback };
     });
     return {
-      title, total: challenges.length, format: session.format, registeredPlayers, status: sessionStatus(session, now),
+      ...summary, meetingPoint, total: challenges.length,
       unlisted: !!session.unlistedAt,
-      reviewEndsAt: reviewEndsAt(session), reviewOpen,
+      registrationOpen: !session.unlistedAt && registrationOpen(session, now),
       standings: standingsFor(session, now, roster),
       roster: roster.map(({ id, name, members, run }) => ({
         id, name, members, started: !!run, completed: run?.position ?? 0,
-        challenge: run && challenges[run.position]?.title,
+        challenge: run ? challenges[run.position]?.title : undefined,
       })),
       photoChallenges: challenges.filter(item => item.type === 'PHOTO' && item.mode === 'MANUAL').map(item => ({
         id: item.id, title: item.title, referenceVersion: references.get(item.id),
       })),
       queue: activity.filter(item => item.status === 'PENDING'),
-      activity: activity.sort((a, b) => (b.reviewedAt ?? b.createdAt).getTime() - (a.reviewedAt ?? a.createdAt).getTime()).slice(0, 30).map(({ id, runId, player, team, challenge, status, createdAt, reviewedAt, feedback }) => ({
+      activity: activity.sort((a, b) => Date.parse(b.reviewedAt ?? b.createdAt) - Date.parse(a.reviewedAt ?? a.createdAt)).slice(0, 30).map(({ id, runId, player, team, challenge, status, createdAt, reviewedAt, feedback }) => ({
         id, runId, player, team, challenge, status, createdAt, reviewedAt, feedback,
       })),
     };

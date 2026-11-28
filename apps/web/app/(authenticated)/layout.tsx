@@ -1,22 +1,20 @@
+import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { clerkConfigured } from '../../auth-config';
-import { Brand } from '../brand';
 import { AccountMenu } from './account-menu';
-import { Navigation } from './navigation';
+import { AppShell } from './app-shell';
 
 // Clerk's secret and the API origin can be supplied when a standalone image starts.
 export const dynamic = 'force-dynamic';
 
-export default function AppLayout({ children }: { children: ReactNode }) {
+const preferenceCookie = 'questera-sidebar-collapsed';
+
+export default async function AppLayout({ children }: { children: ReactNode }) {
+  const initialCollapsed = (await cookies()).get(preferenceCookie)?.value === '1';
   return (
-    <div className="app-shell">
-      <a href="#main" className="skip-link">Skip to content</a>
-      <header className="app-sidebar">
-        <Brand />
-        <Navigation />
-        {clerkConfigured && <AccountMenu />}
-      </header>
-      <main id="main" tabIndex={-1} className="shell app-main">{children}</main>
-    </div>
+    <AppShell initialCollapsed={initialCollapsed} preferenceCookie={preferenceCookie}
+      account={clerkConfigured ? <AccountMenu /> : undefined}>
+      {children}
+    </AppShell>
   );
 }
