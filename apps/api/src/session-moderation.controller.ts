@@ -62,6 +62,10 @@ export class SessionModerationController {
           throw new ConflictException('This session cannot be unlisted.');
         }
         await tx.gameSession.update({ where: { id }, data: { unlistedAt: now } });
+        await tx.sessionTeamRequest.updateMany({
+          where: { sessionId: id, status: 'PENDING', recipient: { registrations: { none: { sessionId: id } } } },
+          data: { status: 'UNAVAILABLE' },
+        });
       } else {
         if (session.cancelledAt) return { action };
         if (now >= reviewEndsAt(session)) throw new ConflictException('This session has finalized.');

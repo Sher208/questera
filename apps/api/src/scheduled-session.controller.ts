@@ -10,7 +10,7 @@ import type { Prisma } from './generated/prisma/client.js';
 import { PhotoStorageService } from './photo-storage.service.js';
 import { snapshotEvents } from './snapshot-events.js';
 import { ProfileService } from './profile.service.js';
-import { inviteDigest, lockSession, requireRegistrationOpen, reviewEndsAt, sessionStatus, teamRosterLocked } from './session-policy.js';
+import { inviteDigest, lockSession, registrationOpen, requireRegistrationOpen, reviewEndsAt, sessionStatus, teamRosterLocked } from './session-policy.js';
 import { sessionRoster, standingsFor } from './session-standings.js';
 
 @Controller({ path: 'sessions', version: '1' })
@@ -224,6 +224,10 @@ export class ScheduledSessionController {
       include: {
         session: { include: { version: { select: { snapshot: true } } } },
         run: { select: { id: true, position: true } },
+        ledTeam: { select: { requests: {
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          select: { id: true, status: true, recipient: { select: { displayName: true } } },
+        } } },
         team: { select: {
           name: true, createdAt: true, captainId: true, run: { select: { id: true, position: true } },
           members: { orderBy: [{ registeredAt: 'asc' }, { playerId: 'asc' }], select: { player: { select: { displayName: true } } } },
@@ -231,21 +235,26 @@ export class ScheduledSessionController {
       },
     });
     const now = new Date();
-    return registrations.map(({ session, run: soloRun, team }) => {
+    return registrations.map(({ session, run: soloRun, team, ledTeam }) => {
       const { title, challenges } = experienceDraftSchema.parse(session.version.snapshot);
       const run = soloRun ?? team?.run;
       const status = sessionStatus(session, now);
+      const locked = team ? teamRosterLocked(session, team, now) : false;
       return {
         id: session.id, title, startsAt: session.startsAt, endsAt: session.endsAt,
         status, format: session.format, competition: session.competition, reviewEndsAt: reviewEndsAt(session),
         completed: (run?.position ?? 0) >= challenges.length,
         runId: run?.id ?? null,
         team: team && {
-          name: team.name, captain: team.captainId === playerId, locked: teamRosterLocked(session, team, now),
+          name: team.name, captain: team.captainId === playerId, locked,
           members: team.members.map(({ player }) => player.displayName ?? 'Player'),
         },
-        canFormTeam: session.format === 'TEAM' && !team &&
-          (status === 'UPCOMING' || (status === 'ACTIVE' && session.allowLateEntry)),
+        sentRequests: ledTeam?.requests.map(({ id, status, recipient }) => ({
+          id, displayName: recipient.displayName ?? 'Player',
+          status: locked && status === 'PENDING' ? 'UNAVAILABLE' : status,
+        })) ?? [],
+        canFormTeam: session.format === 'TEAM' && !team && registrationOpen(session, now),
+        registeredPlayersOnly: session.visibility === 'PRIVATE' || !!session.unlistedAt,
       };
     });
   }

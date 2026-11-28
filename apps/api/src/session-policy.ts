@@ -39,9 +39,13 @@ export function requireActiveSession(session: GameSession, now = new Date()) {
 }
 
 export function requireRegistrationOpen(session: GameSession, now: Date) {
-  if (session.cancelledAt || now >= session.endsAt || (!session.allowLateEntry && now >= session.startsAt)) {
+  if (!registrationOpen(session, now)) {
     throw new ConflictException('Registration is closed.');
   }
+}
+
+export function registrationOpen(session: GameSession, now: Date) {
+  return !session.cancelledAt && now < session.endsAt && (session.allowLateEntry || now < session.startsAt);
 }
 
 export function teamRosterLocked(

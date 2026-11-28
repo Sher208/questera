@@ -35,8 +35,31 @@ export const registerSessionSchema = z.object({
   inviteCode: inviteCodeSchema.optional(),
 });
 
-export const createTeamSchema = z.object({ name: z.string().trim().min(1).max(60) });
+export const maxTeamRequestRecipients = 10;
+const teamRequestRecipients = z.array(z.uuid().toLowerCase()).max(maxTeamRequestRecipients)
+  .transform(ids => [...new Set(ids)]);
+export const createTeamSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  recipientIds: teamRequestRecipients.default([]),
+});
 export const joinTeamSchema = z.object({ inviteCode: inviteCodeSchema });
+export const searchTeamPlayersSchema = z.string().trim().min(2).max(80);
+export const sendTeamRequestsSchema = z.object({
+  recipientIds: teamRequestRecipients.refine(ids => ids.length > 0),
+});
+export const respondToTeamRequestSchema = z.object({ decision: z.enum(['ACCEPT', 'DECLINE']) });
+
+export type TeamPlayer = { id: string; displayName: string };
+export type TeamRequestStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'UNAVAILABLE';
+export type IncomingTeamRequest = {
+  id: string;
+  sessionId: string;
+  huntTitle: string;
+  startsAt: string;
+  teamName: string;
+  captainName: string;
+};
+
 export const moderateSessionSchema = z.object({
   action: z.enum(['UNLIST', 'CANCEL']),
   reason: z.string().trim().min(1).max(1000),

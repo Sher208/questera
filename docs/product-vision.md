@@ -16,6 +16,6 @@ Phase 5 adds Live to the app navigation. Gamemasters can review private evidence
 
 Phase 6 lets Gamemasters add GPS checkpoints alongside story cards, puzzles and photo challenges. Players follow the clue and request a one-time location check when they reach the area. Questera saves the verification result and keeps the checkpoint coordinates private.
 
-Phase 7 lets registered players create teams in My Hunts and share an invitation code. Teammates progress together and see the Gamemaster's decisions in Play. Hosts see provisional standings for ranked hunts in Live. Registered players see final standings after the review period. Administrators can remove a session from Explore or cancel it from Live.
+Phase 7 lets registered players create teams in My Hunts, invite other Questera players, and share a team code. Players can accept or decline an invitation in My Hunts. Teammates progress together and see the Gamemaster's decisions in Play. Hosts see provisional standings for ranked hunts in Live. Registered players see final standings after the review period. Administrators can remove a session from Explore or cancel it from Live.
 
 Questera's initial infrastructure uses an always-on API on existing hardware and independently replaceable managed services. The same gameplay accounts, private media and session data can follow the application across hosting providers. See [infrastructure](infrastructure.md).

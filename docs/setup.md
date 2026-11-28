@@ -200,7 +200,7 @@ Publish a QA hunt with checkpoints at accessible locations in Bengaluru, includi
 
 ## Phase 7 teams and competition
 
-Apply `20261128000000_team_competition` with `pnpm --filter @questera/api exec prisma migrate deploy` and restart both apps. Existing sessions default to solo play, completion only and a 60-minute review period. Phase 7 uses the existing Clerk, PostgreSQL and media configuration.
+Apply the team competition and team request migrations (`20261128000000_team_competition` and `20261128010000_team_requests`) with `pnpm --filter @questera/api exec prisma migrate deploy` and restart both apps. Existing sessions default to solo play, completion only and a 60-minute review period. Team requests use the existing Clerk and PostgreSQL configuration.
 
 In Studio, publish an experience and use its card's settings menu to select **Schedule hunt**. Enter kickoff and close in IST. The scheduling API also accepts `format` (`SOLO` or `TEAM`), `competition` (`COMPLETION` or `FASTEST_FINISH`) and integer `reviewMinutes` (0 to 1,440).
 
@@ -213,7 +213,11 @@ The Phase 7 API uses the same bearer token and `/api/v1` prefix as solo gameplay
 | Endpoint | Request |
 | --- | --- |
 | `POST /sessions/<id>/invitations` | The host can replace a private session's invitation code while registration is open. |
-| `POST /sessions/<id>/teams` | `{ "name": "Trailfinders" }` from a registered player |
+| `POST /sessions/<id>/teams` | `{ "name": "Trailfinders", "recipientIds": ["<player ID>"] }` from a registered player. The list is optional. |
+| `GET /sessions/<id>/teams/players?search=<display name>` | Search between 2 and 80 characters of a display name as a registered player forming a team or a captain with an open roster. |
+| `POST /sessions/<id>/teams/requests` | `{ "recipientIds": ["<player ID>"] }` from the captain with an open roster. Send up to 10 requests at once. |
+| `GET /sessions/team-requests` | List pending requests for the signed-in recipient. |
+| `POST /sessions/<id>/teams/requests/<request-id>` | `{ "decision": "ACCEPT" }` or `{ "decision": "DECLINE" }` from the recipient. |
 | `POST /sessions/<id>/teams/invitations` | `{}` from the team captain |
 | `POST /sessions/<id>/teams/join` | `{ "inviteCode": "<team code>" }` from a registered player |
 | `POST /challenge-runs/sessions/<id>` | `{}` from a registered solo player or team member at kickoff |
@@ -236,3 +240,12 @@ To check the card actions, open the gear menu on a draft and verify **Edit exper
 Authenticated Chrome verified the edit action, the schedule menu at 375 px, private key generation and copying, and the invalid-key message in Explore. A rolled-back PostgreSQL walkthrough verified host authorization, closed registration, private key replacement, retention of existing registrations, and joins with public and private keys.
 
 Local verification applied all ten migrations to PostgreSQL 17 with PostGIS. Prisma reported zero schema drift, and a separate upgrade preserved an existing solo run and backfilled its attempt submitter. A Nest HTTP walkthrough with fixture identities verified concurrent registration and shared starts, team roster locks, participant authorization, GPS progression, SSE, review timing, standings and moderation. Chrome verified Studio scheduling and moderation on desktop, team and standings flows at 375 px, and Live updates. Lint, typecheck and the API build passed. The production web build passed with `pnpm --filter @questera/web exec next build --webpack` after the default Turbopack build encountered a local CSS worker port restriction. The Phase 7 browser walkthrough used local fixture identities. Live Clerk sign-in and QA field verification remain pending.
+
+### In-app team request walkthrough
+
+1. Sign in to Questera with at least three test accounts to initialize their profiles. Schedule a public team hunt with a future kickoff and register only the captain. In **My Hunts → Start a team**, enter the team name, search by display name, add the other two players and select **Create team and send requests**. Confirm the captain sees both requests as pending and the hunt still has only the captain's registration.
+2. Open **My Hunts** as each recipient. Accept with one account and decline with the other. Confirm the captain sees both decisions, the accepting player has a registration and appears on the roster, and the declining player has no registration. Send an additional invitation from **Invite players** on the team card.
+3. Use a private team hunt and confirm a player appears in the captain's search only after joining with the host key. Verify only the recipient can post a decision. With separate teams in the same public hunt, invite one player to both and submit both acceptances concurrently. One request should succeed and the other should return 409. Repeat with two recipients competing for a single available seat and confirm one registration is created. Repeat acceptance after kickoff for a team formed before kickoff and confirm the roster stays locked.
+4. Inspect `SessionTeamRequest.status` and `SessionRegistration.teamId` in PostgreSQL. Confirm the accepted players have exactly one team per hunt and that requests and declines alone consume no seats.
+
+Local verification applied all eleven migrations to a disposable PostgreSQL 17 database with PostGIS. `prisma migrate diff` reported no drift. The Nest HTTP walkthrough covered recipient authorization, retries, private and unlisted hunts, concurrent team acceptance, the last available seat and roster locks. Chrome with local fixture identities covered captain and recipient actions at 375 px and 1,280 px. Lint, typecheck, and the API and Webpack production builds passed. The default Turbopack build was blocked by a local CSS worker port restriction. Live Clerk validation remains pending.

@@ -24,6 +24,7 @@ model User {
   challengeRuns ChallengeRun[]
   hostedSessions GameSession[]
   registrations SessionRegistration[]
+  teamRequests SessionTeamRequest[]
   identities UserIdentity[]
   attempts ChallengeAttempt[] @relation("AttemptSubmitter")
   moderation SessionModeration[]
@@ -205,9 +206,31 @@ model SessionTeam {
   captain      SessionRegistration @relation("TeamCaptain", fields: [sessionId, captainId], references: [sessionId, playerId], onDelete: Restrict)
   members      SessionRegistration[] @relation("TeamMembers")
   run          ChallengeRun?
+  requests     SessionTeamRequest[]
 
   @@id([sessionId, id])
   @@unique([sessionId, captainId])
+}
+
+enum SessionTeamRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  UNAVAILABLE
+}
+
+model SessionTeamRequest {
+  id          String @id @default(uuid()) @db.Uuid
+  sessionId   String @db.Uuid
+  teamId      String @db.Uuid
+  recipientId String @db.Uuid
+  status      SessionTeamRequestStatus @default(PENDING)
+  createdAt   DateTime @default(now())
+  team        SessionTeam @relation(fields: [sessionId, teamId], references: [sessionId, id], onDelete: Restrict)
+  recipient   User @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+
+  @@unique([sessionId, teamId, recipientId])
+  @@index([recipientId, status, createdAt])
 }
 
 model SessionModeration {
