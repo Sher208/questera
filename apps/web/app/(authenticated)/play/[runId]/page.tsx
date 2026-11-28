@@ -2,9 +2,11 @@ import { randomUUID } from 'node:crypto';
 import type { LocationSubmission } from '@questera/contracts';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { Check } from 'lucide-react';
 import { gameRequest } from '../../game-api';
 import { LiveRefresh } from '../../live-refresh';
-import { PageHeading, SectionPanel, StatusBadge } from '../../page-ui';
+import { BackLink, PageHeading, SectionPanel, StatusBadge } from '../../page-ui';
+import { SubmitButton } from '../../submit-button';
 import { PhotoForm } from '../../photo-form';
 import { LocationForm, type LocationResponse } from './location-form';
 import { RefreshButton } from './refresh-button';
@@ -70,7 +72,7 @@ export default async function PlayPage({ params, searchParams }: {
   if (progress.cancelled) {
     return (
       <div className="mx-auto max-w-2xl">
-        <BackToHunts />
+        <BackLink href="/my-hunts">My Hunts</BackLink>
         <PageHeading title={progress.title} />
         <p className="hunt-feedback">This session was cancelled.</p>
       </div>
@@ -80,11 +82,11 @@ export default async function PlayPage({ params, searchParams }: {
     return (
       <div className="mx-auto max-w-2xl">
         <LiveRefresh path={`challenge-runs/${runId}`} />
-        <BackToHunts />
+        <BackLink href="/my-hunts">My Hunts</BackLink>
         <PageHeading title={progress.title} />
         <div className="overflow-hidden rounded-card border border-line bg-surface">
           <section className="grid justify-items-center gap-3 px-5 py-10 text-center sm:py-14">
-            <span aria-hidden="true" className="grid size-14 place-items-center rounded-full bg-blush text-2xl font-semibold text-accent">✓</span>
+            <span className="empty-icon"><Check aria-hidden="true" /></span>
             <h2 className="text-3xl font-semibold tracking-tight">Hunt complete</h2>
             <p className="text-muted">{progress.total} of {progress.total} challenges completed.</p>
             <Link className="button mt-3" href="/my-hunts">View My Hunts</Link>
@@ -98,7 +100,7 @@ export default async function PlayPage({ params, searchParams }: {
   return (
     <div className="mx-auto max-w-2xl">
       <LiveRefresh path={`challenge-runs/${runId}`} />
-      <BackToHunts />
+      <BackLink href="/my-hunts">My Hunts</BackLink>
       <PageHeading title={progress.title} />
 
       <div className="mb-4 rounded-card border border-line bg-surface px-4 py-3 sm:mb-5 sm:px-6 sm:py-4">
@@ -143,7 +145,7 @@ export default async function PlayPage({ params, searchParams }: {
                   <fieldset className="grid min-w-0 gap-2">
                     <legend className="mb-2 text-sm font-medium">Choose an answer</legend>
                     {challenge.options.map(option => (
-                      <label key={option} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-line px-3 py-2 has-checked:border-accent has-checked:bg-blush">
+                      <label key={option} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-line px-3 py-2 has-checked:border-accent has-checked:bg-tint">
                         <input name="answer" type="radio" value={option} required className="shrink-0 accent-accent" />
                         <span className="min-w-0 wrap-break-word">{option}</span>
                       </label>
@@ -155,19 +157,13 @@ export default async function PlayPage({ params, searchParams }: {
                     <input className="form-field text-base font-normal" name="answer" inputMode={challenge.type === 'NUMERIC' ? 'decimal' : 'text'} maxLength={500} required />
                   </label>
                 )}
-                <button className="button sm:justify-self-start">{challenge.type === 'STORY' ? 'Continue' : 'Submit answer'}</button>
+                <SubmitButton pendingLabel="Submitting…" className="button sm:justify-self-start">
+                  {challenge.type === 'STORY' ? 'Continue' : 'Submit answer'}
+                </SubmitButton>
               </form>
             )}
         </div>
       </SectionPanel>
     </div>
-  );
-}
-
-function BackToHunts() {
-  return (
-    <Link href="/my-hunts" className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted hover:text-accent">
-      <span aria-hidden="true">←</span> My Hunts
-    </Link>
   );
 }

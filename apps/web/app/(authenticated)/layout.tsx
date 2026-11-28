@@ -9,20 +9,14 @@ export const dynamic = 'force-dynamic';
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <>
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-30 focus:bg-white focus:p-3">
-        Skip to content
-      </a>
-      <header className="site-header">
-        <div className="shell header-inner">
-          <Brand />
-          <div className="header-controls">
-            <Navigation />
-            {clerkConfigured && <AccountMenu />}
-          </div>
-        </div>
+    <div className="app-shell">
+      <a href="#main" className="skip-link">Skip to content</a>
+      <header className="app-sidebar">
+        <Brand />
+        <Navigation />
+        {clerkConfigured && <AccountMenu />}
       </header>
-      <main id="main" className="shell app-main">{children}</main>
-    </>
+      <main id="main" tabIndex={-1} className="shell app-main">{children}</main>
+    </div>
   );
 }

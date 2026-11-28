@@ -6,7 +6,7 @@ Discovery should feel like a premium experience marketplace. Studio should let c
 
 Build the responsive web application first. Native Android will use the same backend when the responsive platform is functional.
 
-A single account can play and host. The responsive app shell starts with Explore, My Hunts, Studio and Live. The account menu opens a single page for Questera capabilities and Clerk settings. Studio lets Gamemasters save drafts, configure ordered challenges, preview the player view and publish versions. The experience card settings let hosts edit, schedule and share sessions. Players can register for solo or team hunts, with completion-only or fastest-finish rules.
+A single account can play and host. The responsive app shell puts Explore and My Hunts beside Studio and Live on desktop and keeps all four destinations within reach in the mobile bottom bar. The account menu opens a single page for Questera capabilities and Clerk settings. Studio lets Gamemasters save drafts, configure ordered challenges, preview the player view and publish versions. Experience cards surface edit, schedule and share actions when available. Players can register for solo or team hunts, with completion-only or fastest-finish rules.
 
 Phase 3 starts with an owner-only API playtest of published challenges and sequential progression. Player-facing scheduled play follows in Phase 4, and private photo evidence and live review follow in Phase 5. At kickoff, Gamemasters can see the roster and track progress, review incoming submissions and send decisions that reach players live.
 

@@ -1,3 +1,4 @@
+import { ClipboardList } from 'lucide-react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import {
@@ -5,7 +6,8 @@ import {
   type Competition, type IncomingTeamRequest, type Participation, type SessionStatus, type TeamRequestStatus,
 } from '@questera/contracts';
 import { gameRequest } from '../game-api';
-import { EmptyState, PageHeading, SectionPanel, StatusBadge } from '../page-ui';
+import { EmptyCard, PageHeading, SectionPanel, StatusBadge } from '../page-ui';
+import { SubmitButton } from '../submit-button';
 import { TeamInviteForm, type InviteState } from './team-invite-form';
 import { TeamPlayerForm, type PlayerSearch, type TeamRequestFeedback } from './team-player-form';
 import { TeamRequestResponse } from './team-request-response';
@@ -104,7 +106,7 @@ export default async function MyHunts({ searchParams }: {
   const { unavailable, teamError } = await searchParams;
   return (
     <>
-      <PageHeading title="My Hunts" />
+      <PageHeading title="My Hunts" description="Manage your registrations and teams, and pick up where you left off." />
       {unavailable && <p role="alert" className="hunt-feedback mb-4">This hunt is unavailable. Check the start and end times.</p>}
       {requests.length > 0 && (
         <div className="mb-4">
@@ -124,8 +126,16 @@ export default async function MyHunts({ searchParams }: {
           </SectionPanel>
         </div>
       )}
-      {hunts.length === 0 && <SectionPanel title="Registered hunts"><EmptyState>No registered hunts yet. <Link className="font-semibold text-accent" href="/explore">Explore public hunts</Link>.</EmptyState></SectionPanel>}
-      <div className="grid gap-4 sm:grid-cols-2">
+      {hunts.length === 0 && (
+        <section aria-labelledby="registered-hunts" className="grid gap-3">
+          <h2 id="registered-hunts" className="section-heading">Registered hunts</h2>
+          <EmptyCard icon={ClipboardList} title="No registered hunts yet"
+            action={<Link className="button-secondary shrink-0" href="/explore">Explore hunts</Link>}>
+            Once you register, you can find your hunt and team here.
+          </EmptyCard>
+        </section>
+      )}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] items-start gap-4">
         {hunts.map((hunt) => {
           const cancelled = hunt.status === 'CANCELLED';
           const closed = hunt.status === 'CLOSED';
@@ -134,7 +144,7 @@ export default async function MyHunts({ searchParams }: {
           const tone = cancelled ? 'warning' : hunt.completed ? 'success' : available ? 'accent' : 'neutral';
           const joinFailed = teamError === hunt.id;
           return (
-            <SectionPanel title={hunt.title} key={hunt.id}>
+            <SectionPanel title={hunt.title} id={`hunt-${hunt.id}`} key={hunt.id} className="scroll-mt-4">
               <div className="section-body grid gap-4 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <StatusBadge tone={tone}>{status}</StatusBadge>
@@ -188,7 +198,7 @@ export default async function MyHunts({ searchParams }: {
                           <label className="grid gap-1.5 font-medium">Team code from your friend
                             <input className="form-field font-normal" name="inviteCode" maxLength={64} autoCapitalize="none" autoComplete="off" spellCheck={false} required />
                           </label>
-                          <button className="button-secondary justify-self-start">Join team</button>
+                          <SubmitButton className="button-secondary justify-self-start" pendingLabel="Joining…">Join team</SubmitButton>
                         </form>
                       </details>
                     </div>
@@ -202,7 +212,7 @@ export default async function MyHunts({ searchParams }: {
                       </Link>
                     ) : available && (hunt.format === 'SOLO' || hunt.team) && (
                       <form action={openHunt.bind(null, hunt.id)}>
-                        <button className="button">Start hunt</button>
+                        <SubmitButton pendingLabel="Starting…">Start hunt</SubmitButton>
                       </form>
                     )}
                     {hunt.competition === 'FASTEST_FINISH' && (closed || hunt.completed) && (

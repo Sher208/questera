@@ -1,105 +1,171 @@
 @import "tailwindcss";
 
 @theme {
-  --color-accent: #b82f49;
-  --color-accent-pressed: #9b253c;
-  --color-ink: #242424;
-  --color-muted: #68635f;
-  --color-surface: #fcf6f3;
-  --color-blush: #fbf0ee;
-  --color-line: #e8e2df;
-  --radius-card: 1.125rem;
+  --color-accent: #205b46;
+  --color-accent-pressed: #174634;
+  --color-ink: #1b2923;
+  --color-muted: #526259;
+  --color-canvas: #f6f7f3;
+  --color-surface: #f0f3ee;
+  --color-tint: #e6f1e9;
+  --color-line: #dce3db;
+  --color-control: #89998d;
+  --color-danger: #9b3229;
+  --color-danger-surface: #fdf0ed;
+  --color-warning: #775317;
+  --color-warning-surface: #f9f0d8;
+  --radius-card: 1rem;
+  --radius-control: .625rem;
+  --shadow-panel: 0 1px 2px #14281d0a;
 }
 
 @layer base {
+  html {
+    scroll-padding-block-end: calc(5rem + env(safe-area-inset-bottom));
+  }
+
   body {
-    @apply bg-white font-sans text-ink antialiased;
+    @apply bg-canvas font-sans text-ink antialiased;
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-4 outline-accent;
+    @apply outline-2 outline-offset-3 outline-accent;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
   }
 }
 
 @layer components {
   .brand {
-    @apply inline-flex w-fit items-center gap-1.5 text-2xl font-bold tracking-tight text-accent;
+    @apply inline-flex w-fit items-center gap-2.5 text-xl font-bold tracking-tight;
   }
 
-  .brand svg {
-    @apply size-7;
+  .brand-mark {
+    @apply grid size-9 shrink-0 place-items-center rounded-control bg-accent text-white;
+  }
+
+  .brand-mark svg {
+    @apply size-6;
   }
 
   .shell {
-    @apply mx-auto max-w-6xl px-5 md:px-8;
+    @apply mx-auto max-w-6xl px-4 sm:px-6 lg:px-8;
   }
 
-  .site-header {
+  .site-header, .app-sidebar {
     @apply border-b border-line bg-white;
   }
 
-  .header-inner {
-    @apply flex h-16 items-center justify-between gap-3 md:h-[4.5rem];
-  }
-
-  .header-controls {
-    @apply flex h-full items-center;
+  .app-sidebar {
+    @apply flex min-h-16 items-center justify-between gap-3 px-4 py-2 sm:px-6;
   }
 
   .app-main {
-    padding-top: 2.5rem;
+    width: 100%;
+    min-width: 0;
+    container-type: inline-size;
+    padding-top: 1.75rem;
     padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
   }
 
-  .panel {
-    @apply rounded-card border border-line bg-white p-6 sm:p-8;
-    box-shadow: 0 10px 30px -24px #39211e66;
+  .skip-link {
+    @apply sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50
+      focus:rounded-control focus:bg-white focus:px-4 focus:py-3;
   }
 
-  .section-panel {
-    @apply min-w-0 overflow-hidden rounded-card border border-line bg-white;
+  .panel, .section-panel {
+    @apply min-w-0 rounded-card border border-line bg-white shadow-panel;
+  }
+
+  .panel {
+    @apply p-5 sm:p-7;
   }
 
   .section-panel-heading {
-    @apply border-b border-line px-4 py-4 text-lg font-semibold wrap-break-word sm:px-6;
+    @apply border-b border-line px-4 py-3.5 text-lg leading-snug font-semibold tracking-tight
+      wrap-break-word sm:px-5;
   }
 
-  .section-body,
-  .section-empty {
-    @apply px-4 py-4 sm:px-6;
+  .section-body, .section-empty {
+    @apply px-4 py-4 sm:px-5;
   }
 
   .section-empty {
     @apply text-sm text-muted;
   }
 
+  .empty-state {
+    @apply flex min-w-0 flex-col items-start gap-3 rounded-card border border-line bg-white p-5
+      shadow-panel sm:flex-row sm:items-center sm:gap-4 sm:p-6;
+  }
+
+  .empty-state h3 {
+    @apply text-base font-semibold;
+  }
+
+  .empty-state p {
+    @apply mt-0.5 text-sm leading-relaxed text-muted;
+  }
+
+  .empty-state > :last-child:not(.empty-state-copy) {
+    @apply sm:ml-auto;
+  }
+
+  .empty-icon {
+    @apply grid size-11 shrink-0 place-items-center rounded-control bg-tint text-accent;
+  }
+
+  .empty-icon svg {
+    @apply size-5;
+  }
+
+  .status-badge {
+    @apply inline-flex w-fit items-center rounded-full px-2.5 py-1 text-sm leading-snug font-semibold;
+  }
+
+  .status-badge[data-tone="neutral"] { @apply bg-surface text-muted; }
+  .status-badge[data-tone="accent"], .status-badge[data-tone="success"] { @apply bg-tint text-accent-pressed; }
+  .status-badge[data-tone="warning"] { @apply bg-warning-surface text-warning; }
+
   .hunt-progress {
-    @apply block h-1.5 w-full overflow-hidden rounded-full bg-blush;
+    @apply block h-2 w-full overflow-hidden rounded-full bg-tint;
   }
 
-  .hunt-progress::-webkit-progress-bar {
-    @apply bg-blush;
-  }
-
-  .hunt-progress::-webkit-progress-value {
-    @apply bg-accent;
-  }
-
-  .hunt-progress::-moz-progress-bar {
-    @apply bg-accent;
-  }
+  .hunt-progress::-webkit-progress-bar { @apply bg-tint; }
+  .hunt-progress::-webkit-progress-value { @apply bg-accent; }
+  .hunt-progress::-moz-progress-bar { @apply bg-accent; }
 
   .hunt-feedback {
-    @apply rounded-xl bg-blush p-3 text-sm text-accent;
+    @apply rounded-control border border-danger/20 bg-danger-surface p-3 text-sm leading-relaxed
+      wrap-break-word text-danger;
   }
 
   .form-field {
-    @apply w-full rounded-xl border border-line bg-white p-3;
+    @apply min-h-11 w-full min-w-0 rounded-control border border-control bg-white px-3 py-2.5
+      text-base font-normal text-ink placeholder:text-muted;
   }
 
-  .button,
-  .button-secondary {
-    @apply inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-xl border px-4 py-2 text-center text-sm font-semibold;
+  .form-field:focus-visible {
+    @apply border-accent outline-offset-1;
+  }
+
+  textarea.form-field { resize: vertical; }
+
+  select.form-field {
+    appearance: none;
+    padding-inline-end: 2.5rem;
+    background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23526259' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5'/%3E%3C/svg%3E") right .75rem center / 1rem no-repeat;
+  }
+
+  .form-field::file-selector-button {
+    @apply mr-3 cursor-pointer rounded-sm border-0 bg-tint px-2 py-1 text-sm font-semibold text-accent;
+  }
+
+  .button, .button-secondary, .button-on-dark {
+    @apply inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-control border
+      px-4 py-2 text-center text-sm leading-snug font-semibold wrap-break-word;
   }
 
   .button {
@@ -107,143 +173,149 @@
   }
 
   .button-secondary {
-    @apply border-line bg-white text-ink hover:border-[#b6a9a3] hover:bg-surface;
+    @apply border-line bg-white text-ink hover:border-control hover:bg-surface;
   }
 
-  :is(.button, .button-secondary):disabled {
+  .button-on-dark {
+    @apply border-transparent bg-white text-accent-pressed hover:bg-tint focus-visible:outline-white;
+  }
+
+  .icon-button {
+    @apply inline-grid size-11 shrink-0 place-items-center rounded-control text-muted
+      hover:bg-tint hover:text-accent-pressed;
+  }
+
+  .icon-button svg {
+    @apply size-5;
+  }
+
+  :is(.button, .button-secondary, .button-on-dark):disabled {
     @apply cursor-not-allowed opacity-55;
   }
 
-  .page-heading {
-    @apply mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 md:mb-9;
+  .back-link {
+    @apply mb-2 inline-flex min-h-11 items-center rounded-control text-sm font-semibold text-muted
+      underline-offset-4 hover:text-accent hover:underline;
   }
 
-  .page-heading-actions {
-    @apply justify-between;
+  .page-heading {
+    @apply mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 sm:mb-8;
   }
+
+  .page-heading-actions { @apply justify-between; }
 
   .page-heading h1 {
-    font-size: clamp(2rem, 4.5vw, 3.125rem);
-    font-weight: 650;
+    font-size: clamp(2rem, 4.5vw, 2.875rem);
+    font-weight: 680;
     line-height: 1.08;
-    letter-spacing: -.06em;
+    letter-spacing: -.05em;
     overflow-wrap: anywhere;
   }
 
-  .page-heading p {
-    @apply mt-2.5 text-muted;
+  .page-heading p { @apply mt-2 max-w-prose text-muted; }
+
+  .section-heading {
+    @apply text-xl font-semibold tracking-tight;
   }
 
   .navigation {
-    @apply fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-white;
+    @apply fixed inset-x-0 bottom-0 z-20 bg-white;
     padding-bottom: env(safe-area-inset-bottom);
-    box-shadow: 0 -4px 18px #36251f0b;
+    border-top: 1px solid var(--color-line);
+    box-shadow: 0 -4px 18px #14281d09;
   }
+
+  .nav-groups, .nav-group ul { @apply grid grid-cols-2; }
+  .nav-group-label { @apply hidden; }
 
   .nav-link {
-    @apply relative flex min-h-15 min-w-0 flex-col items-center justify-center gap-1 text-center
-      font-medium text-muted hover:text-ink;
-    font-size: clamp(.625rem, 2.7vw, .6875rem);
-    line-height: 1.15;
+    @apply m-1 flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-control
+      text-center text-xs leading-tight font-medium text-muted hover:bg-surface hover:text-ink;
   }
 
-  .nav-link:focus-visible {
-    outline-offset: -4px;
+  .nav-link:focus-visible { outline-offset: -2px; }
+  .nav-link[aria-current="page"] { @apply bg-tint font-semibold text-accent-pressed; }
+  .nav-icon { @apply size-5 shrink-0; }
+
+  .header-account {
+    @apply flex items-center gap-2;
   }
 
-  .nav-waypoint {
-    @apply grid size-5 shrink-0 place-items-center;
-  }
-
-  .nav-waypoint svg {
-    @apply size-full;
-  }
-
-  .nav-link[aria-current="page"] {
-    @apply font-semibold text-accent;
-  }
-
-  .nav-link[aria-current="page"]::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    width: 1.25rem;
-    height: 2px;
-    border-radius: 0 0 2px 2px;
-    background: var(--color-accent);
-  }
+  .header-account-label { @apply hidden; }
 
   @media (min-width: 48rem) {
-    .app-main {
-      padding-block: 3.5rem;
+    html { scroll-padding-block-end: 1rem; }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: clamp(11.75rem, 19vw, 14.5rem) minmax(0, 1fr);
+      min-height: 100dvh;
     }
 
-    .header-controls {
-      gap: 1rem;
+    .app-sidebar {
+      position: sticky;
+      top: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 2rem;
+      align-self: start;
+      height: 100dvh;
+      overflow-y: auto;
+      padding: 1.5rem 1rem 1rem;
+      border: 0;
+      border-inline-end: 1px solid var(--color-line);
     }
 
-    .header-account {
-      padding-inline-start: .875rem;
-      border-inline-start: 1px solid var(--color-line);
-    }
+    .app-sidebar .brand { margin-inline-start: .5rem; }
+    .app-main { padding-block: 2.5rem; }
 
     .navigation {
       position: static;
-      display: flex;
-      align-self: stretch;
-      gap: clamp(.75rem, 2vw, 1.75rem);
       padding: 0;
       border: 0;
       box-shadow: none;
     }
 
+    .nav-groups { grid-template-columns: 1fr; gap: 1.5rem; }
+    .nav-group ul { grid-template-columns: 1fr; gap: .25rem; }
+    .nav-group-label { @apply mb-1.5 block px-3 text-xs font-semibold text-muted; }
+
     .nav-link {
-      min-height: 0;
-      font-size: .875rem;
-      white-space: nowrap;
+      @apply m-0 min-h-11 flex-row justify-start gap-2.5 px-3 text-sm;
     }
 
-    .nav-waypoint {
-      display: none;
+    .header-account {
+      @apply mt-auto border-t border-line pt-3;
     }
 
-    .nav-link[aria-current="page"] {
-      color: var(--color-ink);
-    }
-
-    .nav-link[aria-current="page"]::after {
-      top: auto;
-      bottom: -1px;
-      width: 100%;
-      border-radius: 2px 2px 0 0;
-    }
+    .header-account-label { @apply block text-sm font-semibold; }
   }
 
   .travel-feature {
-    @apply grid overflow-hidden rounded-3xl border border-line bg-surface md:grid-cols-[minmax(0,.86fr)_minmax(0,1fr)];
-    box-shadow: 0 12px 36px -30px #39211e5c;
+    @apply relative isolate grid overflow-hidden rounded-card bg-[#173d30] text-white;
   }
 
   .travel-feature-copy {
-    align-self: center;
-    padding: clamp(1.75rem, 5vw, 4rem);
+    @apply relative z-10 self-center px-5 py-6 sm:px-8 sm:py-8 lg:py-9;
   }
 
   .travel-feature-copy h2 {
-    max-width: 14ch;
-    font-size: clamp(2rem, 4.1vw, 3.5rem);
-    font-weight: 650;
-    line-height: 1.055;
-    letter-spacing: -.058em;
+    max-width: 17ch;
+    font-size: clamp(1.625rem, 3.4vw, 2.75rem);
+    font-weight: 680;
+    line-height: 1.08;
+    letter-spacing: -.045em;
     text-wrap: balance;
   }
 
   .travel-feature-copy p {
-    @apply mt-4 mb-6 max-w-[36ch] leading-relaxed text-muted;
+    @apply mt-2 mb-4 max-w-[42ch] text-sm leading-relaxed text-[#d7e7dd] sm:mt-3 sm:mb-5 sm:text-base;
   }
 
   .destination-photo {
-    @apply relative row-start-1 aspect-video overflow-hidden bg-surface md:row-auto md:aspect-auto md:min-h-[22rem];
+    @apply relative overflow-hidden bg-surface;
   }
 
   .destination-photo img {
@@ -252,42 +324,68 @@
   }
 
   .destination-photo figcaption {
-    @apply absolute right-4 bottom-4 rounded-full bg-[#fffdf6] px-3 py-1.5 text-xs font-semibold text-ink;
+    @apply absolute right-3 bottom-3 z-10 rounded-full bg-white/95 px-2.5 py-1 text-xs
+      font-semibold text-ink sm:right-4 sm:bottom-4;
   }
 
-  .empty-panel {
-    @apply flex max-w-2xl flex-col items-start gap-3 bg-surface;
+  .travel-feature .destination-photo {
+    @apply row-start-1 aspect-[2.8];
   }
 
-  .empty-panel h2 {
-    @apply text-2xl font-semibold tracking-tight;
+  .travel-feature .destination-photo::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, #173d3073, transparent 50%);
   }
 
-  .empty-panel p {
-    @apply max-w-md leading-relaxed text-muted;
+  @container (min-width: 39rem) {
+    .travel-feature { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); }
+    .travel-feature .destination-photo { grid-row-start: auto; aspect-ratio: auto; min-height: 15rem; }
+    .travel-feature .destination-photo::after {
+      background: linear-gradient(90deg, #173d30, #173d3000 32%);
+    }
   }
 
-  .empty-icon {
-    @apply mb-2 grid size-12 place-items-center rounded-2xl bg-white text-accent;
+  .session-card {
+    @apply flex h-full min-w-0 flex-col rounded-card border border-line bg-white shadow-panel;
   }
+
+  .session-card-body { @apply grid gap-4 p-4 sm:p-5; }
+
+  .session-card h3 {
+    @apply text-lg leading-snug font-semibold tracking-tight wrap-break-word;
+  }
+
+  .session-meta { @apply grid gap-2 text-sm text-muted; }
+
+  .session-meta li {
+    @apply grid grid-cols-[1.125rem_minmax(0,1fr)] items-start gap-2.5 leading-relaxed wrap-break-word;
+  }
+
+  .session-meta svg { @apply mt-0.5 size-[1.125rem] text-accent; }
+
+  .session-card-footer {
+    @apply mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-line
+      px-4 py-3 text-sm sm:px-5;
+  }
+
+  .empty-panel { @apply flex max-w-2xl flex-col items-start gap-3; }
+  .empty-panel h2 { @apply text-2xl font-semibold tracking-tight; }
+  .empty-panel p { @apply max-w-md leading-relaxed text-muted; }
 
   .public-header {
-    @apply flex min-h-16 items-center justify-between gap-4 py-3 md:min-h-20;
+    @apply flex min-h-16 items-center justify-between gap-4 py-3 md:min-h-[4.5rem];
   }
 
   .sign-in-layout {
-    @apply mx-auto grid max-w-6xl items-stretch gap-8 px-4 py-8 sm:px-8 md:grid-cols-2 md:py-12 lg:gap-12;
+    @apply mx-auto grid max-w-6xl items-stretch gap-8 px-4 py-6 sm:px-8 md:grid-cols-2 md:py-12 lg:gap-12;
   }
 
   .sign-in-layout .destination-photo {
-    @apply hidden min-h-[33rem] rounded-3xl md:block;
+    @apply hidden min-h-[32rem] rounded-card md:block;
   }
 
-  .sign-in-form {
-    @apply grid min-w-0 place-items-center;
-  }
-
-  .sign-in-form .cl-rootBox {
-    @apply max-w-full;
-  }
+  .sign-in-form { @apply grid min-w-0 place-items-center; }
+  .sign-in-form :is(.cl-rootBox, .cl-cardBox) { @apply max-w-full; }
 }

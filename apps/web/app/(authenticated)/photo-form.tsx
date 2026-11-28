@@ -53,7 +53,7 @@ export function PhotoForm({ path, reference = false }: { path: string; reference
     <form className="grid gap-3" onSubmit={event => { event.preventDefault(); upload(); }}>
       <label className="grid gap-2">
         {selection ? 'Retake or replace photo' : 'Take or choose a photo'}
-        <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
+        <input className="form-field" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
           disabled={progress !== null || submitted}
           onChange={event => {
             const file = event.target.files?.[0];
@@ -71,7 +71,7 @@ export function PhotoForm({ path, reference = false }: { path: string; reference
         // eslint-disable-next-line @next/next/no-img-element
         <img src={selection.url} alt="Selected evidence" className="max-h-72 rounded-lg object-contain" />
       )}
-      {progress !== null && <progress aria-label="Photo upload progress" max={100} value={progress} />}
+      {progress !== null && <progress className="hunt-progress" aria-label="Photo upload progress" max={100} value={progress} />}
       {message && <p role="status">{message}</p>}
       <button className="button" disabled={!selection || progress !== null || submitted}>{reference ? 'Save reference photo' : 'Submit photo'}</button>
     </form>

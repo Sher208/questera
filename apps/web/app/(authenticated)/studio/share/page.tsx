@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { gameRequest } from '../../game-api';
-import { EmptyState, PageHeading, SectionPanel } from '../../page-ui';
+import { BackLink, EmptyState, PageHeading, SectionPanel } from '../../page-ui';
 import { formatSessionDate } from '../../standings';
 import { loadStudio } from '../actions';
 import { CopyCode } from '../../copy-code';
@@ -24,9 +24,7 @@ export default async function ShareSessionPage({ searchParams }: { searchParams:
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/studio" className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted hover:text-accent">
-        <span aria-hidden="true">←</span> Studio
-      </Link>
+      <BackLink href="/studio">Studio</BackLink>
       <PageHeading title="Share session" description={experience.draft.title} />
       <div className="grid gap-4">
         {sessions.length === 0 && (

@@ -27,7 +27,7 @@ Phase 5 adds private S3 photo evidence, a host-only Live dashboard, manual decis
 
 Phase 6 adds GPS checkpoints to Studio and scheduled solo play. Checkpoints can coexist with other challenge types and use the same published snapshots and progression. Live Google Maps verification and the Pixel 8 field walkthrough in Bengaluru remain pending. See [setup and field verification](setup.md#phase-6-gps-checkpoints).
 
-Phase 7 adds team invitations, shared runs, Live progress and review, fastest-finish standings, and administrator moderation. Captains can share a team code or send in-app requests when creating a team or adding teammates. Invitees respond in My Hunts. In Studio, hosts schedule and share sessions from the published experience card's settings menu. They choose solo or team play, completion only or fastest finish, and a review period. See [Phase 7 setup and verification](setup.md#phase-7-teams-and-competition).
+Phase 7 adds team invitations, shared runs, Live progress and review, fastest-finish standings, and administrator moderation. Captains can share a team code or send in-app requests when creating a team or adding teammates. Invitees respond in My Hunts. In Studio, hosts schedule and share sessions directly from the published experience card. They choose solo or team play, completion only or fastest finish, and a review period. See [Phase 7 setup and verification](setup.md#phase-7-teams-and-competition).
 
 ## Infrastructure rollout
 

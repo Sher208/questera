@@ -1,7 +1,8 @@
+import { Activity } from 'lucide-react';
 import Link from 'next/link';
 import type { ProfileResponse, SessionStatus } from '@questera/contracts';
 import { gameRequest } from '../game-api';
-import { EmptyState, PageHeading, SectionPanel } from '../page-ui';
+import { EmptyCard, PageHeading, SectionPanel } from '../page-ui';
 
 type Session = { id: string; title: string; startsAt: string; status: SessionStatus };
 
@@ -26,12 +27,16 @@ export default async function LivePage() {
 
   return (
     <>
-      <PageHeading title="Live sessions" description="Open a hosted hunt to review submissions and follow player progress."
+      <PageHeading title="Live" description="Follow player progress and review submissions for the hunts you host."
         action={profile.capabilities.moderate && <Link className="button-secondary" href="/live/moderation">Moderate sessions</Link>} />
       {sessions.length === 0 && (
-        <SectionPanel title="Hosted sessions">
-          <EmptyState>Scheduled hunts will appear here.</EmptyState>
-        </SectionPanel>
+        <section aria-labelledby="hosted-hunts" className="grid gap-3">
+          <h2 id="hosted-hunts" className="section-heading">Hosted sessions</h2>
+          <EmptyCard icon={Activity} title="No hosted sessions yet"
+            action={<Link className="button-secondary shrink-0" href="/studio">Open Studio</Link>}>
+            Schedule a hunt from a published experience to manage it here.
+          </EmptyCard>
+        </section>
       )}
       <div className="grid gap-8">
         {groups.filter(group => group.sessions.length > 0).map(group => (
@@ -46,7 +51,7 @@ export default async function LivePage() {
                         {date.format(new Date(session.startsAt))} · {time.format(new Date(session.startsAt))} IST
                       </time>
                     </span>
-                    <span aria-hidden="true" className="shrink-0 text-lg text-accent">→</span>
+                    <span className="shrink-0 text-sm font-semibold text-accent">Open</span>
                   </Link>
                 </li>
               ))}

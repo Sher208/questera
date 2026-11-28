@@ -1,8 +1,7 @@
 import type { Standings } from '@questera/contracts';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { gameRequest } from '../../../game-api';
-import { PageHeading, SectionPanel } from '../../../page-ui';
+import { BackLink, PageHeading, SectionPanel } from '../../../page-ui';
 import { formatSessionDate, StandingsPanel } from '../../../standings';
 
 export default async function HuntResults({ params }: { params: Promise<{ sessionId: string }> }) {
@@ -15,9 +14,7 @@ export default async function HuntResults({ params }: { params: Promise<{ sessio
   } = await response.json();
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/my-hunts" className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted hover:text-accent">
-        <span aria-hidden="true">←</span> My Hunts
-      </Link>
+      <BackLink href="/my-hunts">My Hunts</BackLink>
       <PageHeading title={title} description="Fastest finish" />
       {standings ? <StandingsPanel standings={standings} viewerRunId={viewerRunId} /> : (
         <SectionPanel title="Standings pending">

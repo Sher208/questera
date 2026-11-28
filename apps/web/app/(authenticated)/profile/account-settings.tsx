@@ -39,7 +39,7 @@ export function AccountSettings({ children }: { children: ReactNode }) {
                       <li key={address.id} className="flex flex-wrap gap-x-2 [overflow-wrap:anywhere]">
                         <span>{address.emailAddress}</span>
                         {address.id === user.primaryEmailAddressId && <span className="text-ink">Primary</span>}
-                        {address.verification?.status === 'verified' && <span className="text-emerald-800">Verified</span>}
+                        {address.verification?.status === 'verified' && <span className="text-accent">Verified</span>}
                       </li>
                     ))}
                   </ul>
@@ -114,10 +114,10 @@ function PersonalDetails({ user }: { user: UserResource }) {
         <form className="mt-5" onSubmit={save}>
           <fieldset disabled={saving} className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-1.5 text-sm font-semibold">First name
-              <input name="firstName" autoComplete="given-name" defaultValue={user.firstName ?? ''} maxLength={64} required className="min-h-11 min-w-0 rounded-xl border border-line px-3 text-base font-normal" />
+              <input name="firstName" autoComplete="given-name" defaultValue={user.firstName ?? ''} maxLength={64} required className="form-field" />
             </label>
             <label className="grid gap-1.5 text-sm font-semibold">Last name
-              <input name="lastName" autoComplete="family-name" defaultValue={user.lastName ?? ''} maxLength={64} required className="min-h-11 min-w-0 rounded-xl border border-line px-3 text-base font-normal" />
+              <input name="lastName" autoComplete="family-name" defaultValue={user.lastName ?? ''} maxLength={64} required className="form-field" />
             </label>
           </fieldset>
           <div className="mt-5 flex flex-wrap gap-2">
@@ -134,7 +134,7 @@ function PersonalDetails({ user }: { user: UserResource }) {
           <div><dt className="font-semibold">Last name</dt><dd className="mt-1 text-muted [overflow-wrap:anywhere]">{user.lastName || '—'}</dd></div>
         </dl>
       )}
-      {feedback && <p role={failed ? 'alert' : 'status'} className={`mt-4 text-sm ${failed ? 'text-accent' : 'text-muted'}`}>{feedback}</p>}
+      {feedback && <p role={failed ? 'alert' : 'status'} className={`mt-4 text-sm ${failed ? 'text-danger' : 'text-muted'}`}>{feedback}</p>}
     </section>
   );
 }
@@ -194,7 +194,7 @@ function Devices({ user }: { user: UserResource }) {
             })}
           </ul>
         )}
-      {feedback && <p role="alert" className="mt-2 text-sm text-accent">{feedback}</p>}
+      {feedback && <p role="alert" className="mt-2 text-sm text-danger">{feedback}</p>}
     </div>
   );
 }

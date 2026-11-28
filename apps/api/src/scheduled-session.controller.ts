@@ -51,7 +51,7 @@ export class ScheduledSessionController {
     @Headers('authorization') auth: string | undefined,
     @Query('after', new ParseUUIDPipe({ optional: true })) after?: string,
   ) {
-    await this.profiles.getProfile(auth);
+    const { id: playerId } = await this.profiles.getProfile(auth);
     const cursor = after ? await this.db.gameSession.findFirst({
       where: { id: after, visibility: 'PUBLIC' },
       select: { id: true, startsAt: true },
@@ -69,14 +69,19 @@ export class ScheduledSessionController {
       },
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
       take: 51,
-      include: { version: { select: { snapshot: true, experience: { select: { city: { select: { name: true } } } } } }, _count: { select: { registrations: true } } },
+      include: {
+        version: { select: { snapshot: true, experience: { select: { city: { select: { name: true } } } } } },
+        registrations: { where: { playerId }, select: { playerId: true } },
+        _count: { select: { registrations: true } },
+      },
     });
     const page = sessions.slice(0, 50);
     return {
-      sessions: page.map(({ id, startsAt, endsAt, capacity, allowLateEntry, format, competition, version, _count }) => {
+      sessions: page.map(({ id, startsAt, endsAt, capacity, allowLateEntry, format, competition, version, registrations, _count }) => {
         const { title, meetingPoint } = experienceDraftSchema.parse(version.snapshot);
         return {
           id, title, city: version.experience.city.name, meetingPoint, startsAt, endsAt,
+          registered: registrations.length > 0,
           registrationOpen: endsAt > now && (allowLateEntry || startsAt > now),
           format, competition, availableSeats: capacity - _count.registrations,
         };

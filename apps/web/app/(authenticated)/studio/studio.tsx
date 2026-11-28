@@ -5,7 +5,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef, useState, useTransition, type Ref, type SetStateAction } from 'react';
 import type { saveStudio } from './actions';
-import { Compass } from '../../brand';
+import { Compass, Pencil, Share2 } from 'lucide-react';
+import { PageHeading, StatusBadge } from '../page-ui';
 import { TravelFeature } from '../../travel-feature';
 import { ChallengeEditor } from './challenge-editor';
 
@@ -26,21 +27,12 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
   const libraryHeading = useRef<HTMLHeadingElement>(null);
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const stepHeading = useRef<HTMLHeadingElement>(null);
-  const stepList = useRef<HTMLOListElement>(null);
   const focusTarget = useRef<typeof libraryHeading | null>(null);
   const editing = Boolean(draft);
 
   useEffect(() => {
     focusTarget.current?.current?.focus();
     focusTarget.current = null;
-
-    const list = stepList.current;
-    const current = list?.querySelector('[aria-current="step"]');
-    if (!list || !current || list.scrollWidth <= list.clientWidth) return;
-    const visible = list.getBoundingClientRect();
-    const button = current.getBoundingClientRect();
-    if (button.left - 4 < visible.left) list.scrollLeft += button.left - 4 - visible.left;
-    else if (button.right + 4 > visible.right) list.scrollLeft += button.right + 4 - visible.right;
   }, [editing, step]);
 
   const dirty = Boolean(draft && JSON.stringify(draft) !== JSON.stringify(selected?.draft ?? blank(cities[0]?.id ?? '')));
@@ -95,7 +87,7 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
       onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
         setDraft({ ...draft, [name]: event.target.value }),
     };
-    return <label>{label}{multiline ? <textarea rows={4} {...props} /> : <input type={name === 'coverUrl' ? 'url' : 'text'} {...props} />}</label>;
+    return <label>{label}{multiline ? <textarea className="form-field" rows={4} {...props} /> : <input className="form-field" type={name === 'coverUrl' ? 'url' : 'text'} {...props} />}</label>;
   }
 
   function changeChallenge(id: string, update: SetStateAction<Challenge>) {
@@ -123,16 +115,16 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
   const version = selected?.publishedVersion;
   return (
     <div className="studio">
-      <button type="button" className="studio-back" disabled={pending} onClick={close}>
-        <span aria-hidden="true">←</span> Your experiences
+      <button type="button" className="back-link" disabled={pending} onClick={close}>
+        Your experiences
       </button>
       <header className="page-heading">
         <h1 ref={editorHeading} tabIndex={-1}>{draft.title || 'Untitled experience'}</h1>
-        <span className="studio-badge">{version ? `Published v${version}` : 'Draft'}</span>
+        <StatusBadge tone={version ? 'success' : 'neutral'}>{version ? `Published v${version}` : 'Draft'}</StatusBadge>
       </header>
       <div className="studio-workspace">
         <nav aria-label="Authoring steps" className="studio-steps">
-          <ol ref={stepList}>
+          <ol>
             {steps.map((label, index) => (
               <li key={label}>
                 <button type="button" disabled={pending} aria-current={index === step ? 'step' : undefined} onClick={() => goToStep(index)}>
@@ -142,7 +134,7 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
             ))}
           </ol>
         </nav>
-        <section className="studio-editor" aria-labelledby="studio-current-step">
+        <section className="section-panel" aria-labelledby="studio-current-step">
           <div className="studio-editor-body">
             <header className="studio-step-heading">
               <p>Step {step + 1} of {steps.length}</p>
@@ -157,7 +149,7 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
               {step === 1 && <>
                 {field('category', 'Category', 80)}
                 <label>City
-                  <select value={draft.cityId} onChange={(event) => setDraft({ ...draft, cityId: event.target.value })}>
+                  <select className="form-field" value={draft.cityId} onChange={(event) => setDraft({ ...draft, cityId: event.target.value })}>
                     {!cities.some(({ id }) => id === draft.cityId) && <option value={draft.cityId} disabled>Unavailable city</option>}
                     {cities.map(({ id, name, timeZone }) => <option key={id} value={id}>{name} ({timeZone})</option>)}
                   </select>
@@ -182,7 +174,7 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
               </>}
               {step === 4 && <>
                 <label>Estimated duration (minutes)
-                  <input type="number" min={1} max={1440} value={draft.durationMinutes || ''} onChange={(event) => setDraft({ ...draft, durationMinutes: Number(event.target.value) })} />
+                  <input className="form-field" type="number" min={1} max={1440} value={draft.durationMinutes || ''} onChange={(event) => setDraft({ ...draft, durationMinutes: Number(event.target.value) })} />
                 </label>
                 {field('instructions', 'Player rules (optional)', 4000, true)}
                 {field('accessibility', 'Accessibility information (optional)', 2000, true)}
@@ -190,7 +182,7 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
               </>}
               {step === 5 && <Preview draft={draft} city={cities.find(({ id }) => id === draft.cityId)?.name} />}
             </fieldset>
-            {errors.length > 0 && <ul role="alert" className="studio-errors">{errors.map((error, index) => <li key={index}>{error}</li>)}</ul>}
+            {errors.length > 0 && <ul role="alert" className="hunt-feedback mt-4 list-inside list-disc">{errors.map((error, index) => <li key={index}>{error}</li>)}</ul>}
           </div>
           <footer className="studio-editor-footer">
             <p role="status">{pending ? 'Saving…' : dirty ? 'Unsaved changes' : status}</p>
@@ -198,7 +190,7 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
               {step > 0 && <button type="button" disabled={pending} className="button-secondary" onClick={() => goToStep(step - 1)}>Back</button>}
               <button type="button" disabled={pending} className="button-secondary" onClick={() => persist(false)}>Save draft</button>
               {step < steps.length - 1
-                ? <button type="button" disabled={pending} className="button" onClick={() => goToStep(step + 1)}>Next <span aria-hidden="true">→</span></button>
+                ? <button type="button" disabled={pending} className="button" onClick={() => goToStep(step + 1)}>Next</button>
                 : <button type="button" disabled={pending} className="button" onClick={() => persist(true)}>Publish version</button>}
             </div>
           </footer>
@@ -215,22 +207,17 @@ function ExperienceLibrary({ cities, list, shareableSessions, open, headingRef }
   open: (experience?: StudioExperience) => void;
   headingRef: Ref<HTMLHeadingElement>;
 }) {
-  const create = (
-    <button type="button" className="button" disabled={!cities.length} onClick={() => open()}>
+  const create = (className: string) => (
+    <button type="button" className={className} disabled={!cities.length} onClick={() => open()}>
       <span aria-hidden="true">+</span> New experience
     </button>
   );
 
   return (
     <div className="studio">
-      <header className="page-heading page-heading-actions">
-        <div>
-          <h1 ref={headingRef} tabIndex={-1}>Studio</h1>
-          <p>Your experiences</p>
-        </div>
-        {list.length > 0 && create}
-      </header>
-      {!cities.length && <p className="studio-errors" role="status">Studio requires an enabled city before you can start a draft.</p>}
+      <PageHeading title="Studio" headingRef={headingRef} description="Create experiences and schedule hunts."
+        action={list.length > 0 && create('button')} />
+      {!cities.length && <p className="hunt-feedback mt-4" role="status">Studio requires an enabled city before you can start a draft.</p>}
       {list.length ? (
         <ul className="studio-library">
           {list.map((experience) => {
@@ -238,38 +225,36 @@ function ExperienceLibrary({ cities, list, shareableSessions, open, headingRef }
             const place = [experience.draft.neighborhood, cities.find((city) => city.id === experience.draft.cityId)?.name].filter(Boolean).join(', ');
             const title = experience.draft.title || 'Untitled experience';
             return (
-              <li className="studio-card-container" key={experience.id}>
-                <button type="button" className="studio-card" onClick={() => open(experience)}>
-                  <span className="studio-card-cover">
-                    {cover.success ? (
-                      <Image src={cover.data} alt="" fill sizes="(max-width: 600px) 100vw, (max-width: 1024px) 50vw, 360px" unoptimized referrerPolicy="no-referrer" />
-                    ) : <span className="studio-cover-placeholder" aria-hidden="true"><Compass /></span>}
-                    <span className="studio-badge">{experience.publishedVersion ? `Published v${experience.publishedVersion}` : 'Draft'}</span>
-                  </span>
-                  <span className="studio-card-title">{title}</span>
-                  {place && <span className="studio-card-place">{place}</span>}
-                </button>
-                <details className="studio-card-settings" name="studio-card-settings" onKeyDown={(event) => {
-                  if (event.key === 'Escape' && event.currentTarget.open) {
-                    event.currentTarget.open = false;
-                    event.currentTarget.querySelector('summary')?.focus();
-                  }
-                }}>
-                  <summary aria-label={`Settings for ${title}`} title="Experience settings">
-                    <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
-                      strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M10 3h4l.6 2.5 1.5.9 2.5-.8 2 3.5-1.9 1.7v1.8l1.9 1.7-2 3.5-2.5-.8-1.5.9L14 21h-4l-.6-2.5-1.5-.9-2.5.8-2-3.5 1.9-1.7v-1.8L3.4 9.7l2-3.5 2.5.8 1.5-.9z" />
-                      <circle cx="12" cy="12" r="3" />
-                    </svg>
-                  </summary>
-                  <div className="studio-card-options">
-                    <button type="button" onClick={() => open(experience)}>Edit experience</button>
-                    {experience.publishedVersion > 0 && <Link href={`/studio/schedule?experience=${experience.id}`}>Schedule hunt</Link>}
+              <li className="section-panel studio-card" key={experience.id}>
+                <div className="studio-card-cover">
+                  {cover.success ? (
+                    <Image src={cover.data} alt="" fill sizes="(max-width: 600px) 100vw, (max-width: 1024px) 50vw, 360px" unoptimized referrerPolicy="no-referrer" />
+                  ) : <span className="studio-cover-placeholder"><Compass aria-hidden="true" /></span>}
+                </div>
+                <div className="studio-card-body">
+                  <StatusBadge tone={experience.publishedVersion ? 'success' : 'neutral'}>
+                    {experience.publishedVersion ? `Published v${experience.publishedVersion}` : 'Draft'}
+                  </StatusBadge>
+                  <h2 className="studio-card-title">{title}</h2>
+                  {place && <p className="text-sm wrap-break-word text-muted">{place}</p>}
+                </div>
+                <div className="studio-card-actions">
+                  {experience.publishedVersion > 0 && (
+                    <Link className="button-secondary" href={`/studio/schedule?experience=${experience.id}`}>Schedule hunt</Link>
+                  )}
+                  <div className="flex shrink-0 gap-1">
+                    <button type="button" className="icon-button" aria-label={`Edit ${title}`} title="Edit experience"
+                      onClick={() => open(experience)}>
+                      <Pencil aria-hidden="true" />
+                    </button>
                     {shareableSessions.some(session => session.experienceId === experience.id) && (
-                      <Link href={`/studio/share?experience=${experience.id}`}>Share session</Link>
+                      <Link className="icon-button" href={`/studio/share?experience=${experience.id}`}
+                        aria-label={`Share session for ${title}`} title="Share session">
+                        <Share2 aria-hidden="true" />
+                      </Link>
                     )}
                   </div>
-                </details>
+                </div>
               </li>
             );
           })}
@@ -277,7 +262,7 @@ function ExperienceLibrary({ cities, list, shareableSessions, open, headingRef }
       ) : (
         <TravelFeature title="Create your first experience">
           <p>Build a real-world adventure around the places, stories and challenges you want people to discover.</p>
-          {create}
+          {create('button-on-dark')}
         </TravelFeature>
       )}
     </div>

@@ -35,7 +35,7 @@ export function StandingsPanel({ standings, viewerRunId }: { standings: Standing
           </thead>
           <tbody className="divide-y divide-line">
             {standings.entries.map(entry => (
-              <tr key={entry.id} className={entry.id === viewerRunId ? 'bg-blush' : undefined}>
+              <tr key={entry.id} className={entry.id === viewerRunId ? 'bg-tint' : undefined}>
                 <td className="py-3 ps-4 tabular-nums">{entry.rank}</td>
                 <th scope="row" className="py-3 pr-2 text-left wrap-break-word font-semibold">
                   {entry.name}

@@ -48,7 +48,7 @@ export function CheckpointEditor({ checkpoint = {}, mapsKey, change }: {
       <div className="grid gap-3 sm:grid-cols-2">
         {fields.map(({ key, label, min, max }) => (
           <label key={key}>{label}
-            <input type="number" step="any" min={min} max={max} value={checkpoint[key] ?? ''}
+            <input className="form-field" type="number" step="any" min={min} max={max} value={checkpoint[key] ?? ''}
               onChange={(event) => {
                 const value = event.target.valueAsNumber;
                 change({ [key]: Number.isNaN(value) ? undefined : value });

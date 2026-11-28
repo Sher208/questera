@@ -79,7 +79,8 @@ export function CheckpointMap({ apiKey, checkpoint, select }: {
       if (!active) return;
       if (authFailed) return fail();
       const map = new Map(container, { center: getCenter(), zoom: 16, clickableIcons: false, streetViewControl: false });
-      const circle = new Circle({ clickable: false, strokeColor: '#a92d51', fillColor: '#a92d51', fillOpacity: 0.2 });
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim();
+      const circle = new Circle({ clickable: false, strokeColor: accent, fillColor: accent, fillOpacity: 0.2 });
       const listener = map.addListener('click', ({ latLng }) => {
         if (latLng) onSelect(latLng.toJSON());
       });

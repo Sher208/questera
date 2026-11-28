@@ -1,4 +1,5 @@
 import { UserButton } from '@clerk/nextjs';
+import Link from 'next/link';
 
 export function AccountMenu() {
   return (
@@ -11,6 +12,7 @@ export function AccountMenu() {
           userButtonAvatarBox: { width: '2rem', height: '2rem' },
         } }}
       />
+      <Link href="/profile" className="header-account-label hover:text-accent hover:underline">Account</Link>
     </div>
   );
 }

@@ -1,8 +1,7 @@
-import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { scheduleSessionSchema, type ScheduledSession } from '@questera/contracts';
 import { gameRequest } from '../../game-api';
-import { PageHeading, SectionPanel } from '../../page-ui';
+import { BackLink, PageHeading, SectionPanel } from '../../page-ui';
 import { loadStudio } from '../actions';
 import { ScheduleForm, type ScheduleState } from './schedule-form';
 
@@ -40,9 +39,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   if (!published) notFound();
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/studio" className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted hover:text-accent">
-        <span aria-hidden="true">←</span> Studio
-      </Link>
+      <BackLink href="/studio">Studio</BackLink>
       <PageHeading title="Schedule a hunt" description={published.draft.title} />
       <SectionPanel title="Session details">
         <ScheduleForm schedule={schedule.bind(null, published.id)} />

@@ -20,7 +20,7 @@ Studio’s author-only preview uses a projection that omits expected answers, to
 
 ## Web presentation
 
-Public and authenticated routes share the Questera wordmark, typography, palette, buttons and panel styles in the web app. Explore and Studio share a destination feature, and sign-in uses the same destination artwork beside the Clerk form on desktop. Studio keeps its editor and experience card styles local to that route.
+Public and authenticated routes share the Tailwind theme and component styles in `apps/web/app/globals.css`. Server and client routes reuse the headings, panels, empty states and status badges in `page-ui.tsx`, plus the shared button and form styles. Web routes import icons directly from Lucide React. Authenticated navigation groups player and host routes in a sidebar from 768 CSS pixels and uses a safe-area-aware bottom bar on smaller screens. Explore uses the Bengaluru destination artwork and shows registration, timing and meeting details in hunt cards. Studio uses the same form styles and keeps its editor layout local to the route.
 
 The authenticated avatar menu opens `/profile` for account management. Questera renders the account UI using the signed-in Clerk user and session resources. Clerk handles name updates and device sign-out. The page loads Questera capabilities independently from `GET /api/v1/me`.
 
@@ -32,7 +32,7 @@ Playtest commands, progress reads, uploads, submissions and review decisions use
 
 ### Scheduled solo sessions
 
-The scheduling API pins an owner's session to a published experience version. Public discovery exposes session details and seat counts. Private registration requires a random invitation code whose digest is stored in PostgreSQL. Registration locks the session before checking capacity and writes at most one registration per account. With late entry enabled, new registrations can continue until the closing time.
+The scheduling API pins an owner's session to a published experience version. Public discovery exposes session details, seat counts, and whether the current player has registered. Private registration requires a random invitation code whose digest is stored in PostgreSQL. Registration locks the session before checking capacity and writes at most one registration per account. With late entry enabled, new registrations can continue until the closing time.
 
 Each solo registration can create one challenge run for its own session, even when multiple sessions use the same experience version. The API checks kickoff on first start and checks the closing time before accepting a new attempt. Saved progress remains readable after closing. The session host can resolve pending manual attempts until the review deadline.
 
@@ -50,7 +50,7 @@ The API locks the run, authorizes its player, checks session timing and the acti
 
 ## Phase 7 teams, standings and moderation
 
-The scheduler in the Studio card's settings menu pins the latest published version. Session options record participation format, competition policy and review minutes. The menu also links to sessions open for registration. A public join key is the session ID. A private join key combines the session ID and invitation code with a dot. Hosts can replace a private code while registration is open. The replacement updates the stored digest under the same session lock used by registration and preserves existing registrations.
+The Schedule hunt action on a published Studio card pins the latest published version. Session options record participation format, competition policy and review minutes. The card also links to sessions open for registration. A public join key is the session ID. A private join key combines the session ID and invitation code with a dot. Hosts can replace a private code while registration is open. The replacement updates the stored digest under the same session lock used by registration and preserves existing registrations.
 
 Each participant registers for an individual seat. For team sessions, the registration also records team membership. The team captain is a registered participant and can issue a reusable code that replaces any previous code. PostgreSQL stores its digest. A pre-kickoff team's roster locks at kickoff. When late entry is enabled, a new team formed during play can accept members until its first start or session close, whichever comes first.
 

@@ -2,7 +2,7 @@ import type { SessionStatus } from '@questera/contracts';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { gameRequest } from '../../game-api';
-import { EmptyState, PageHeading, SectionPanel, StatusBadge } from '../../page-ui';
+import { BackLink, EmptyState, PageHeading, SectionPanel, StatusBadge } from '../../page-ui';
 import { formatSessionDate } from '../../standings';
 
 type ModerationSession = {
@@ -32,9 +32,7 @@ export default async function SessionModeration({ searchParams }: { searchParams
   const { sessions, nextCursor }: { sessions: ModerationSession[]; nextCursor: string | null } = await response.json();
   return (
     <>
-      <Link href="/live" className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted hover:text-accent">
-        <span aria-hidden="true">←</span> Live sessions
-      </Link>
+      <BackLink href="/live">Live sessions</BackLink>
       <PageHeading title="Session moderation" />
       <div className="grid gap-4">
         {!sessions.length && <SectionPanel title="Scheduled sessions"><EmptyState>No sessions on this page.</EmptyState></SectionPanel>}

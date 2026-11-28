@@ -1,10 +1,9 @@
-import Link from 'next/link';
 import type { Participation, SessionStatus, Standings } from '@questera/contracts';
 import { notFound, redirect } from 'next/navigation';
 import { gameRequest } from '../../game-api';
 import { PhotoForm } from '../../photo-form';
 import { LiveRefresh } from '../../live-refresh';
-import { EmptyState, PageHeading, SectionPanel, StatusBadge } from '../../page-ui';
+import { BackLink, EmptyState, PageHeading, SectionPanel, StatusBadge } from '../../page-ui';
 import { formatSessionDate, StandingsPanel } from '../../standings';
 
 type Activity = {
@@ -60,9 +59,7 @@ export default async function SessionLivePage({ params, searchParams }: {
   return (
     <>
       <LiveRefresh path={`sessions/${sessionId}`} />
-      <Link href="/live" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted hover:text-accent">
-        <span aria-hidden="true">←</span> All live sessions
-      </Link>
+      <BackLink href="/live">All live sessions</BackLink>
       <PageHeading title={snapshot.title} />
       {snapshot.status === 'CANCELLED' ? <p className="hunt-feedback mb-4">This session was cancelled.</p> :
         snapshot.unlisted && <p className="hunt-feedback mb-4">This session was removed from Explore. Existing registrations remain active.</p>}
@@ -79,7 +76,7 @@ export default async function SessionLivePage({ params, searchParams }: {
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <SectionPanel title="Review queue">
           {result === 'error' && (
-            <p role="alert" className="m-4 rounded-xl bg-blush p-3 text-sm text-accent">
+            <p role="alert" className="hunt-feedback m-4">
               The decision could not be saved. Check whether the submission is still pending and include feedback when rejecting.
             </p>
           )}

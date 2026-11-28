@@ -28,7 +28,7 @@ export default async function StatusPage() {
       <main className="shell py-12 md:py-16">
         <header className="page-heading"><h1>Development status</h1></header>
         <section className="panel flex max-w-2xl items-center gap-3" aria-label="API and database">
-          <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${status.healthy ? 'bg-emerald-700' : 'bg-accent'}`} />
+          <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${status.healthy ? 'bg-accent' : 'bg-danger'}`} />
           <p className="font-semibold">{status.label}</p>
         </section>
       </main>
