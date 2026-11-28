@@ -1,18 +1,27 @@
 import Link from 'next/link';
+import type { Participation, SessionStatus, Standings } from '@questera/contracts';
 import { notFound, redirect } from 'next/navigation';
 import { gameRequest } from '../../game-api';
 import { PhotoForm } from '../../photo-form';
 import { LiveRefresh } from '../../live-refresh';
 import { EmptyState, PageHeading, SectionPanel, StatusBadge } from '../../page-ui';
+import { formatSessionDate, StandingsPanel } from '../../standings';
 
 type Activity = {
-  id: string; runId: string; player: string | null; challenge?: string; status: string;
+  id: string; runId: string; player: string | null; team?: string; challenge?: string; status: string;
   createdAt: string; reviewedAt: string | null; feedback: string | null;
 };
 type Snapshot = {
   title: string;
   total: number;
-  roster: { playerId: string; name: string | null; started: boolean; completed: number; challenge?: string }[];
+  format: Participation;
+  status: SessionStatus;
+  registeredPlayers: number;
+  unlisted: boolean;
+  reviewEndsAt: string;
+  reviewOpen: boolean;
+  standings: Standings | null;
+  roster: { id: string; name: string; members: string[]; started: boolean; completed: number; challenge?: string }[];
   photoChallenges: { id: string; title: string; referenceVersion?: string }[];
   queue: (Activity & { challengeId: string; criteria?: string; hasPhoto: boolean; answer: string | null })[];
   activity: Activity[];
@@ -40,11 +49,12 @@ export default async function SessionLivePage({ params, searchParams }: {
   const snapshot: Snapshot = await response.json();
   const { review: result } = await searchParams;
   const time = new Intl.DateTimeFormat('en-IN', { timeStyle: 'short', timeZone: 'Asia/Kolkata' });
-  const completed = snapshot.roster.filter(player => player.started && player.completed >= snapshot.total).length;
+  const completed = snapshot.roster.filter(entry => entry.started && entry.completed >= snapshot.total).length;
+  const teamSession = snapshot.format === 'TEAM';
   const stats = [
     { label: 'Awaiting review', value: snapshot.queue.length, accent: snapshot.queue.length > 0 },
-    { label: 'Registered players', value: snapshot.roster.length },
-    { label: 'Hunts completed', value: completed },
+    { label: 'Registered players', value: snapshot.registeredPlayers },
+    { label: teamSession ? 'Teams finished' : 'Players finished', value: completed },
   ];
 
   return (
@@ -54,6 +64,8 @@ export default async function SessionLivePage({ params, searchParams }: {
         <span aria-hidden="true">←</span> All live sessions
       </Link>
       <PageHeading title={snapshot.title} />
+      {snapshot.status === 'CANCELLED' ? <p className="hunt-feedback mb-4">This session was cancelled.</p> :
+        snapshot.unlisted && <p className="hunt-feedback mb-4">This session was removed from Explore. Existing registrations remain active.</p>}
 
       <dl className="mb-6 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-card border border-line bg-surface sm:mb-8">
         {stats.map(stat => (
@@ -71,6 +83,12 @@ export default async function SessionLivePage({ params, searchParams }: {
               The decision could not be saved. Check whether the submission is still pending and include feedback when rejecting.
             </p>
           )}
+          {snapshot.status === 'CLOSED' && (
+            <p className="px-4 pt-3 text-sm text-muted sm:px-6">
+              {snapshot.reviewOpen ? <>Review closes at <time dateTime={snapshot.reviewEndsAt}>{formatSessionDate(snapshot.reviewEndsAt)}</time>.</> :
+                'The review period has ended.'}
+            </p>
+          )}
           {snapshot.queue.length === 0 && <EmptyState>No submissions awaiting review.</EmptyState>}
           <div className="divide-y divide-line">
             {snapshot.queue.map(item => {
@@ -80,7 +98,7 @@ export default async function SessionLivePage({ params, searchParams }: {
                   <header className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h3 className="wrap-break-word font-semibold">{item.challenge}</h3>
-                      <p className="wrap-break-word text-sm text-muted">{item.player ?? 'Player'}</p>
+                      <p className="wrap-break-word text-sm text-muted">{item.player ?? 'Player'}{item.team && ` · ${item.team}`}</p>
                     </div>
                     <time dateTime={item.createdAt} className="text-xs text-muted">{time.format(new Date(item.createdAt))}</time>
                   </header>
@@ -131,30 +149,34 @@ export default async function SessionLivePage({ params, searchParams }: {
         </SectionPanel>
 
         <div className="grid min-w-0 gap-5">
-          <SectionPanel title="Player progress">
-            {snapshot.roster.length === 0 && <EmptyState>No players registered yet.</EmptyState>}
+          <SectionPanel title={teamSession ? 'Team progress' : 'Player progress'}>
+            {snapshot.roster.length === 0 && <EmptyState>{teamSession ? 'No teams yet.' : 'No players registered yet.'}</EmptyState>}
             <ul className="divide-y divide-line">
-              {snapshot.roster.map(player => (
-                <li key={player.playerId} className="grid gap-2 px-4 py-3 sm:px-5">
+              {snapshot.roster.map(entry => (
+                <li key={entry.id} className="grid gap-2 px-4 py-3 sm:px-5">
                   <div className="flex items-baseline justify-between gap-3 text-sm">
-                    <span className="min-w-0 wrap-break-word font-semibold">{player.name ?? 'Player'}</span>
-                    <span className="shrink-0 text-muted tabular-nums">{player.completed}/{snapshot.total}</span>
+                    <span className="min-w-0 wrap-break-word font-semibold">{entry.name}</span>
+                    <span className="shrink-0 text-muted tabular-nums">{entry.completed}/{snapshot.total}</span>
                   </div>
-                  <progress aria-label={`Challenges completed by ${player.name ?? 'player'}`}
+                  {teamSession && <p className="wrap-break-word text-xs text-muted">{entry.members.join(', ')}</p>}
+                  <progress aria-label={`Challenges completed by ${entry.name}`}
                     className="hunt-progress"
-                    value={player.completed} max={snapshot.total} />
-                  <p className="wrap-break-word text-xs text-muted">{player.challenge ?? (player.started ? 'Complete' : 'Awaiting start')}</p>
+                    value={entry.completed} max={snapshot.total} />
+                  <p className="wrap-break-word text-xs text-muted">{entry.challenge ?? (entry.started ? 'Complete' : 'Awaiting start')}</p>
                 </li>
               ))}
             </ul>
           </SectionPanel>
+
+          {snapshot.standings && <StandingsPanel standings={snapshot.standings} />}
 
           <SectionPanel title="Recent activity">
             {snapshot.activity.length === 0 && <EmptyState>No submissions yet.</EmptyState>}
             <ul className="divide-y divide-line">
               {snapshot.activity.map(item => {
                 const timestamp = item.reviewedAt ?? item.createdAt;
-                const status = item.status === 'APPROVED' ? 'Approved' : item.status === 'REJECTED' ? 'Rejected' : 'Pending';
+                const status = item.status === 'APPROVED' ? 'Approved' : item.status === 'REJECTED' ? 'Rejected' :
+                  item.status === 'EXPIRED' ? 'Review closed' : 'Pending';
                 const tone = item.status === 'APPROVED' ? 'success' : item.status === 'REJECTED' ? 'accent' : 'warning';
                 return (
                   <li key={`${item.runId}/${item.id}`} className="grid gap-1.5 px-4 py-3 text-sm sm:px-5">
@@ -163,7 +185,7 @@ export default async function SessionLivePage({ params, searchParams }: {
                       <time dateTime={timestamp} className="text-xs text-muted">{time.format(new Date(timestamp))}</time>
                     </div>
                     <p className="wrap-break-word font-medium">{item.challenge}</p>
-                    <p className="wrap-break-word text-xs text-muted">{item.player ?? 'Player'}</p>
+                    <p className="wrap-break-word text-xs text-muted">{item.player ?? 'Player'}{item.team && ` · ${item.team}`}</p>
                     {item.feedback && <p className="wrap-break-word whitespace-pre-wrap text-sm text-muted">{item.feedback}</p>}
                   </li>
                 );

@@ -8,10 +8,11 @@ import {
   experienceDraftSchema, locationSubmissionSchema, type Challenge, type ExperienceDraft, type LocationSubmission,
 } from '@questera/contracts';
 import { DatabaseService } from './database.service.js';
-import type { ChallengeRun, LocationResult, Prisma } from './generated/prisma/client.js';
+import type { ChallengeRun, GameSession, LocationResult, Prisma } from './generated/prisma/client.js';
 import { snapshotEvents } from './snapshot-events.js';
 import { PhotoStorageService } from './photo-storage.service.js';
 import { ProfileService } from './profile.service.js';
+import { lockSession, requireActiveSession, reviewEndsAt } from './session-policy.js';
 
 const locationIntervalMs = 5_000;
 const locationMaxAgeMs = 30_000;
@@ -48,19 +49,28 @@ export class ChallengeController {
     @Param('sessionId', ParseUUIDPipe) sessionId: string,
   ) {
     const { id: playerId } = await this.profiles.getProfile(auth);
-    const registration = await this.db.sessionRegistration.findUnique({
-      where: { sessionId_playerId: { sessionId, playerId } },
-      include: { session: true, run: { select: { id: true } } },
-    });
-    if (!registration) throw new NotFoundException();
-    if (registration.run) return registration.run;
-    requireActiveSession(registration.session);
-    const { experienceId, versionNumber } = registration.session;
-    return this.db.challengeRun.upsert({
-      where: { sessionId_playerId: { sessionId, playerId } },
-      create: { sessionId, playerId, experienceId, versionNumber },
-      update: { playerId },
-      select: { id: true },
+    return this.db.$transaction(async tx => {
+      const session = await lockSession(tx, sessionId, 'write');
+      if (!session) throw new NotFoundException();
+      const registration = await tx.sessionRegistration.findUnique({
+        where: { sessionId_playerId: { sessionId, playerId } },
+        include: { run: { select: { id: true } }, team: { include: { run: { select: { id: true } } } } },
+      });
+      if (!registration) throw new NotFoundException();
+      const existingRun = registration.run ?? registration.team?.run;
+      if (existingRun) return existingRun;
+      requireActiveSession(session);
+      const { experienceId, versionNumber } = session;
+      if (session.format === 'TEAM' && !registration.teamId) {
+        throw new ConflictException('Create or join a team before starting this hunt.');
+      }
+      return tx.challengeRun.create({
+        data: {
+          sessionId, experienceId, versionNumber,
+          ...(session.format === 'TEAM' ? { teamId: registration.teamId } : { playerId }),
+        },
+        select: { id: true },
+      });
     });
   }
 
@@ -71,8 +81,10 @@ export class ChallengeController {
     @Param('runId', ParseUUIDPipe) runId: string,
   ) {
     return this.withRun(auth, runId, async (tx, run, draft, session) => {
+      const summary = { title: draft.title, total: draft.challenges.length, sessionId: run.sessionId };
+      if (session?.cancelledAt) return { ...summary, cancelled: true };
       const challenge = draft.challenges[run.position];
-      if (!challenge) return { completed: true, challenge: null, title: draft.title, total: draft.challenges.length };
+      if (!challenge) return { ...summary, cancelled: false, completed: true, challenge: null };
       const pending = await tx.challengeAttempt.findFirst({
         where: { runId, challengeId: challenge.id, status: 'PENDING' },
         select: { id: true },
@@ -82,14 +94,15 @@ export class ChallengeController {
         orderBy: [{ reviewedAt: 'desc' }, { id: 'desc' }],
         select: { id: true, feedback: true },
       });
+      const now = new Date();
+      const reviewExpired = !!pending && !!session && now >= reviewEndsAt(session);
       return {
+        ...summary, cancelled: false,
         completed: false,
         rejectionFeedback: pending ? null : rejected?.feedback ?? null,
         rejectedAttemptId: rejected?.id ?? null,
-        title: draft.title,
-        closed: session !== null && session.endsAt.getTime() <= Date.now(),
+        closed: session !== null && now >= session.endsAt,
         position: run.position,
-        total: draft.challenges.length,
         challenge: {
           id: challenge.id,
           title: challenge.title,
@@ -97,7 +110,8 @@ export class ChallengeController {
           type: challenge.type,
           options: challenge.type === 'MULTIPLE_CHOICE' ? challenge.options : [],
         },
-        pendingAttemptId: pending?.id ?? null,
+        pendingAttemptId: reviewExpired ? null : pending?.id ?? null,
+        reviewExpired,
       };
     });
   }
@@ -125,12 +139,12 @@ export class ChallengeController {
       if (!previous) requirePhotoChallenge(draft, run, challengeId, session);
     });
     const { bytes, digest } = await this.photos.decode(request);
-    return this.withRun(auth, runId, async (tx, run, draft, session) => {
+    return this.withRun(auth, runId, async (tx, run, draft, session, playerId) => {
       const previous = await tx.challengeAttempt.findUnique({
         where: { runId_id: { runId, id } }, include: { photo: true },
       });
       if (previous) {
-        if (previous.challengeId !== challengeId || previous.photo?.digest !== digest) {
+        if (previous.submittedById !== playerId || previous.challengeId !== challengeId || previous.photo?.digest !== digest) {
           throw new ConflictException('This attempt ID was used for another submission.');
         }
         return { id, status: previous.status };
@@ -139,12 +153,14 @@ export class ChallengeController {
       const pending = await tx.challengeAttempt.findFirst({ where: { runId, challengeId, status: 'PENDING' } });
       if (pending) throw new ConflictException('A submission is awaiting review.');
       const objectKey = await this.photos.save(bytes);
-      if (session) requireActiveSession(session);
+      const now = new Date();
+      if (session) requireActiveSession(session, now);
       const status = challenge.mode === 'MANUAL' ? 'PENDING' : 'APPROVED';
       await tx.challengeAttempt.create({
-        data: { runId, id, challengeId, status, photo: { create: { objectKey, digest, byteSize: bytes.length } } },
+        data: { runId, id, challengeId, status, submittedById: playerId, createdAt: now,
+          photo: { create: { objectKey, digest, byteSize: bytes.length } } },
       });
-      if (status === 'APPROVED') await advance(tx, runId);
+      if (status === 'APPROVED') await advance(tx, run, draft.challenges.length, now);
       return { id, status };
     });
   }
@@ -175,11 +191,12 @@ export class ChallengeController {
     const id = requiredUuid(field(body, 'id'));
     const challengeId = requiredUuid(field(body, 'challengeId'));
     const answer = field(body, 'answer');
-    return this.withRun(auth, runId, async (tx, run, draft, session) => {
+    return this.withRun(auth, runId, async (tx, run, draft, session, playerId) => {
       const previous = await tx.challengeAttempt.findUnique({ where: { runId_id: { runId, id } } });
       if (previous) {
         const type = draft.challenges.find(({ id }) => id === previous.challengeId)?.type;
-        if (type === 'GPS' || type === 'PHOTO' || previous.challengeId !== challengeId || previous.answer !== (answer ?? null)) {
+        if (previous.submittedById !== playerId || type === 'GPS' || type === 'PHOTO' ||
+          previous.challengeId !== challengeId || previous.answer !== (answer ?? null)) {
           throw new ConflictException('This attempt ID was used for another submission.');
         }
         return { id, status: previous.status };
@@ -193,10 +210,13 @@ export class ChallengeController {
       });
       if (pending) throw new ConflictException('A submission is awaiting review.');
       const status = verify(challenge, answer);
+      const now = new Date();
+      if (session) requireActiveSession(session, now);
       await tx.challengeAttempt.create({
-        data: { runId, id, challengeId, answer: typeof answer === 'string' ? answer : null, status },
+        data: { runId, id, challengeId, answer: typeof answer === 'string' ? answer : null,
+          status, submittedById: playerId, createdAt: now },
       });
-      if (status === 'APPROVED') await advance(tx, runId);
+      if (status === 'APPROVED') await advance(tx, run, draft.challenges.length, now);
       return { id, status };
     });
   }
@@ -214,10 +234,10 @@ export class ChallengeController {
     const id = parsed.data.id.toLowerCase();
     const challengeId = parsed.data.challengeId.toLowerCase();
 
-    return this.withRun(auth, runId, async (tx, run, draft, session) => {
+    return this.withRun(auth, runId, async (tx, run, draft, session, playerId) => {
       const previous = await tx.challengeAttempt.findUnique({ where: { runId_id: { runId, id } } });
       if (previous) {
-        if (previous.challengeId !== challengeId || !previous.locationResult) {
+        if (previous.submittedById !== playerId || previous.challengeId !== challengeId || !previous.locationResult) {
           throw new ConflictException('This attempt ID was used for another submission.');
         }
         return { id, status: previous.status, result: previous.locationResult };
@@ -236,12 +256,13 @@ export class ChallengeController {
       });
       if (recent) throw new HttpException('Wait a few seconds before checking your location again.', HttpStatus.TOO_MANY_REQUESTS);
       const result = await verifyLocation(tx, challenge.checkpoint, location, now);
-      if (session) requireActiveSession(session);
+      const submittedAt = new Date();
+      if (session) requireActiveSession(session, submittedAt);
       const status = result === 'VERIFIED' ? 'APPROVED' : 'REJECTED';
       await tx.challengeAttempt.create({
-        data: { runId, id, challengeId, status, locationResult: result, createdAt: new Date(now) },
+        data: { runId, id, challengeId, status, locationResult: result, submittedById: playerId, createdAt: submittedAt },
       });
-      if (status === 'APPROVED') await advance(tx, runId);
+      if (status === 'APPROVED') await advance(tx, run, draft.challenges.length, submittedAt);
       return { id, status, result };
     });
   }
@@ -262,7 +283,7 @@ export class ChallengeController {
       throw new BadRequestException('Enter rejection feedback of up to 1000 characters.');
     }
     const status = approved ? 'APPROVED' : 'REJECTED';
-    return this.withRun(auth, runId, async (tx, run, draft) => {
+    return this.withRun(auth, runId, async (tx, run, draft, session) => {
       const where = { runId_id: { runId, id: attemptId } };
       const attempt = await tx.challengeAttempt.findUnique({ where });
       if (!attempt) throw new NotFoundException();
@@ -272,8 +293,12 @@ export class ChallengeController {
       if (attempt.status !== 'PENDING' || draft.challenges[run.position]?.id !== attempt.challengeId) {
         throw new ConflictException('This attempt is no longer awaiting review.');
       }
-      await tx.challengeAttempt.update({ where, data: { status, reviewedAt: new Date(), feedback: approved ? null : feedback } });
-      if (approved) await advance(tx, runId);
+      const now = new Date();
+      if (session && (session.cancelledAt || now >= reviewEndsAt(session))) {
+        throw new ConflictException('This session is closed for review.');
+      }
+      await tx.challengeAttempt.update({ where, data: { status, reviewedAt: now, feedback: approved ? null : feedback } });
+      if (approved) await advance(tx, run, draft.challenges.length, now);
       return { id: attemptId, status };
     }, true);
   }
@@ -281,16 +306,24 @@ export class ChallengeController {
   private async withRun<T>(
     auth: string | undefined,
     runId: string,
-    work: (tx: Prisma.TransactionClient, run: ChallengeRun, draft: ExperienceDraft, session: { startsAt: Date; endsAt: Date } | null) => Promise<T>,
+    work: (tx: Prisma.TransactionClient, run: ChallengeRun, draft: ExperienceDraft, session: GameSession | null, playerId: string) => Promise<T>,
     review = false,
   ) {
     const { id: playerId } = await this.profiles.getProfile(auth);
     return this.db.$transaction(async (tx) => {
-      // Serialize submissions and review decisions for this run.
+      const target = await tx.challengeRun.findUnique({ where: { id: runId }, select: { sessionId: true } });
+      if (!target) throw new NotFoundException();
+      // Lock the session before the run. Moderation and final standings wait for in-flight gameplay.
+      const session = target.sessionId ? await lockSession(tx, target.sessionId, 'play') : null;
       const [run] = await tx.$queryRaw<ChallengeRun[]>`
         SELECT * FROM "ChallengeRun"
         WHERE "id" = ${runId}::uuid AND (
           (${!review} AND "playerId" = ${playerId}::uuid)
+          OR (${!review} AND EXISTS (
+            SELECT 1 FROM "SessionRegistration"
+            WHERE "sessionId" = "ChallengeRun"."sessionId" AND "teamId" = "ChallengeRun"."teamId"
+              AND "playerId" = ${playerId}::uuid
+          ))
           OR (${review} AND "sessionId" IS NULL AND "playerId" = ${playerId}::uuid)
           OR (${review} AND EXISTS (
             SELECT 1 FROM "GameSession" WHERE "id" = "ChallengeRun"."sessionId" AND "hostId" = ${playerId}::uuid
@@ -302,15 +335,12 @@ export class ChallengeController {
       const version = await tx.experienceVersion.findUniqueOrThrow({
         where: { experienceId_number: { experienceId: run.experienceId, number: run.versionNumber } },
       });
-      const session = run.sessionId ? await tx.gameSession.findUniqueOrThrow({
-        where: { id: run.sessionId }, select: { startsAt: true, endsAt: true },
-      }) : null;
-      return work(tx, run, experienceDraftSchema.parse(version.snapshot), session);
+      return work(tx, run, experienceDraftSchema.parse(version.snapshot), session ?? null, playerId);
     });
   }
 }
 
-function requirePhotoChallenge(draft: ExperienceDraft, run: ChallengeRun, challengeId: string, session: { startsAt: Date; endsAt: Date } | null) {
+function requirePhotoChallenge(draft: ExperienceDraft, run: ChallengeRun, challengeId: string, session: GameSession | null) {
   if (session) requireActiveSession(session);
   const challenge = draft.challenges[run.position];
   if (challenge?.id !== challengeId || challenge.type !== 'PHOTO') {
@@ -319,14 +349,11 @@ function requirePhotoChallenge(draft: ExperienceDraft, run: ChallengeRun, challe
   return challenge;
 }
 
-function requireActiveSession(session: { startsAt: Date; endsAt: Date }) {
-  const now = new Date();
-  if (now < session.startsAt) throw new ConflictException('This session has not started.');
-  if (now >= session.endsAt) throw new ConflictException('This session has closed.');
-}
-
-function advance(tx: Prisma.TransactionClient, id: string) {
-  return tx.challengeRun.update({ where: { id }, data: { position: { increment: 1 } } });
+function advance(tx: Prisma.TransactionClient, run: ChallengeRun, total: number, now: Date) {
+  return tx.challengeRun.update({
+    where: { id: run.id },
+    data: { position: { increment: 1 }, ...(run.position + 1 === total && { completedAt: now }) },
+  });
 }
 
 function verify(challenge: Challenge, answer: unknown) {

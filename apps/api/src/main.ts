@@ -15,11 +15,13 @@ import { ObjectStorage } from './object-storage.js';
 import { S3Storage } from './s3-storage.js';
 import { PhotoStorageService } from './photo-storage.service.js';
 import { ScheduledSessionController } from './scheduled-session.controller.js';
+import { SessionTeamController } from './session-team.controller.js';
+import { SessionModerationController } from './session-moderation.controller.js';
 
 @Module({
   controllers: [
     HealthController, ProfileController, StudioController, ChallengeController,
-    ScheduledSessionController, IdentityWebhookController,
+    ScheduledSessionController, SessionTeamController, SessionModerationController, IdentityWebhookController,
   ],
   providers: [
     RuntimeConfig, DatabaseService, SessionService, ProfileService, PhotoStorageService,

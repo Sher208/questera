@@ -25,6 +25,8 @@ model User {
   hostedSessions GameSession[]
   registrations SessionRegistration[]
   identities UserIdentity[]
+  attempts ChallengeAttempt[] @relation("AttemptSubmitter")
+  moderation SessionModeration[]
 }
 
 model UserIdentity {
@@ -84,15 +86,19 @@ model ChallengeRun {
   id            String             @id @default(uuid()) @db.Uuid
   experienceId  String             @db.Uuid
   versionNumber Int
-  playerId      String             @db.Uuid
+  playerId      String?            @db.Uuid
+  teamId        String?            @db.Uuid
   position      Int                @default(0)
+  completedAt   DateTime?
   version       ExperienceVersion  @relation(fields: [experienceId, versionNumber], references: [experienceId, number])
-  player        User               @relation(fields: [playerId], references: [id])
+  player        User?              @relation(fields: [playerId], references: [id], onDelete: Restrict)
   attempts      ChallengeAttempt[]
 
   registration  SessionRegistration? @relation(fields: [sessionId, playerId], references: [sessionId, playerId], onDelete: Restrict)
+  team          SessionTeam?         @relation(fields: [sessionId, teamId], references: [sessionId, id], onDelete: Restrict)
 
   @@unique([sessionId, playerId])
+  @@unique([sessionId, teamId])
 }
 
 enum ChallengeAttemptStatus {
@@ -118,6 +124,8 @@ model ChallengeAttempt {
   createdAt   DateTime @default(now())
   reviewedAt  DateTime?
   feedback    String?
+  submittedById String @db.Uuid
+  submittedBy User @relation("AttemptSubmitter", fields: [submittedById], references: [id], onDelete: Restrict)
   photo       PhotoEvidence?
   run         ChallengeRun           @relation(fields: [runId], references: [id])
 
@@ -127,6 +135,21 @@ model ChallengeAttempt {
 enum SessionVisibility {
   PUBLIC
   PRIVATE
+}
+
+enum SessionFormat {
+  SOLO
+  TEAM
+}
+
+enum SessionCompetition {
+  COMPLETION
+  FASTEST_FINISH
+}
+
+enum SessionModerationAction {
+  UNLIST
+  CANCEL
 }
 
 model GameSession {
@@ -140,9 +163,16 @@ model GameSession {
   endsAt           DateTime
   capacity         Int
   allowLateEntry   Boolean
+  format           SessionFormat         @default(SOLO)
+  competition      SessionCompetition    @default(COMPLETION)
+  reviewMinutes    Int                   @default(60)
+  unlistedAt       DateTime?
+  cancelledAt      DateTime?
   version          ExperienceVersion     @relation(fields: [experienceId, versionNumber], references: [experienceId, number])
   host             User                  @relation(fields: [hostId], references: [id])
   registrations    SessionRegistration[]
+  teams            SessionTeam[]
+  moderation       SessionModeration[]
   referencePhotos  SessionReferencePhoto[]
 
   @@index([visibility, startsAt, id])
@@ -152,12 +182,44 @@ model SessionRegistration {
   sessionId    String      @db.Uuid
   playerId     String      @db.Uuid
   registeredAt DateTime    @default(now())
+  teamId       String?     @db.Uuid
   session      GameSession @relation(fields: [sessionId], references: [id])
   player       User        @relation(fields: [playerId], references: [id])
 
   run          ChallengeRun?
+  team         SessionTeam? @relation("TeamMembers", fields: [sessionId, teamId], references: [sessionId, id], onDelete: Restrict)
+  ledTeam      SessionTeam? @relation("TeamCaptain")
 
   @@id([sessionId, playerId])
+  @@index([sessionId, teamId])
+}
+
+model SessionTeam {
+  sessionId    String @db.Uuid
+  id           String @default(uuid()) @db.Uuid
+  captainId    String @db.Uuid
+  name         String
+  inviteDigest String? @unique
+  createdAt    DateTime @default(now())
+  session      GameSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  captain      SessionRegistration @relation("TeamCaptain", fields: [sessionId, captainId], references: [sessionId, playerId], onDelete: Restrict)
+  members      SessionRegistration[] @relation("TeamMembers")
+  run          ChallengeRun?
+
+  @@id([sessionId, id])
+  @@unique([sessionId, captainId])
+}
+
+model SessionModeration {
+  sessionId String @db.Uuid
+  action    SessionModerationAction
+  adminId   String @db.Uuid
+  reason    String
+  createdAt DateTime @default(now())
+  session   GameSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  admin     User @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@id([sessionId, action])
 }
 
 model PhotoEvidence {

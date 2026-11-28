@@ -28,13 +28,13 @@ The authenticated avatar menu opens `/profile` for account management. Questera 
 
 The Phase 3 playtest API lets the experience owner start a private run pinned to a published version. It exposes only the current challenge through the progress endpoint. Attempts use client-generated UUIDs for retries. PostgreSQL locks the run during submission and review so the attempt status and sequential progress commit together. Text matching trims whitespace and ignores case. Numeric answers use the published tolerance. Multiple-choice answers must match a published option.
 
-Playtest commands and progress reads use HTTP. Phase 5 will use authenticated HTTP for uploads, submissions and review decisions. PostgreSQL stores the submission and review state. After a commit, session-scoped SSE notifies the Gamemaster and the affected player to refresh their authorized views. The client refreshes the session snapshot on connect and reconnect. Private evidence is retrieved separately through authorized media access. Phase 7 extends the dashboard to shared team progress.
+Playtest commands, progress reads, uploads, submissions and review decisions use authenticated HTTP. PostgreSQL stores the submission and review state. After a commit, SSE notifies the Gamemaster and the affected participants to refresh their authorized views. Clients refresh their snapshots on connect and reconnect. Private evidence is retrieved separately through authorized media access.
 
 ### Scheduled solo sessions
 
 The scheduling API pins an owner's session to a published experience version. Public discovery exposes session details and seat counts. Private registration requires a random invitation code whose digest is stored in PostgreSQL. Registration locks the session before checking capacity and writes at most one registration per account. With late entry enabled, new registrations can continue until the closing time.
 
-Each registration can create one challenge run for its own session, even when multiple sessions use the same experience version. The API checks kickoff on first start and checks the closing time before accepting a new attempt. Saved results remain readable after closing. The session host can resolve pending manual attempts through the review API, including after closing.
+Each solo registration can create one challenge run for its own session, even when multiple sessions use the same experience version. The API checks kickoff on first start and checks the closing time before accepting a new attempt. Saved progress remains readable after closing. The session host can resolve pending manual attempts until the review deadline.
 
 ## Phase 5 evidence and live review
 
@@ -47,6 +47,18 @@ The hosted dashboard reads the roster, queue and recent activity from PostgreSQL
 Studio stores the checkpoint coordinates, discovery radius and maximum reported location error in the private draft and its immutable publication snapshot. Google Maps loads in the authoring editor on demand. Players see the active challenge title and clue and send a single browser reading through a Next.js server action to the authorized run endpoint.
 
 The API locks the run, authorizes its player, checks session timing and the active checkpoint, and accepts one well-formed location check per run every five seconds. Readings can be at most 30 seconds old or five seconds ahead of the server clock. Once the reported accuracy meets the configured threshold, PostGIS compares the reading against the radius in meters. The attempt stores its result and server timestamp. A successful attempt advances the run in the same transaction. Retrying the same attempt ID on the same checkpoint returns its saved result, even after advancing. The API discards the submitted coordinates, accuracy and device timestamp after verification and returns a result code without distance or direction. Browser location is suitable for casual gameplay and can be spoofed.
+
+## Phase 7 teams, standings and moderation
+
+The scheduler in the Studio card's settings menu pins the latest published version. Session options record participation format, competition policy and review minutes. The menu also links to sessions open for registration. A public join key is the session ID. A private join key combines the session ID and invitation code with a dot. Hosts can replace a private code while registration is open. The replacement updates the stored digest under the same session lock used by registration and preserves existing registrations.
+
+Each participant registers for an individual seat. For team sessions, the registration also records team membership. The team captain is a registered participant and can issue a reusable code that replaces any previous code. PostgreSQL stores its digest. A pre-kickoff team's roster locks at kickoff. When late entry is enabled, a new team formed during play can accept members until its first start or session close, whichever comes first.
+
+A team shares one run per session. Composite foreign keys bind memberships and runs to a team in the same session. The run row lock serializes all teammates' submissions and host decisions. Attempts record the submitting player, and final progression records the server's completion timestamp. Registration, roster changes, run creation and moderation lock the session exclusively. Gameplay holds a shared session lock before locking the run. Live and results take the exclusive session lock when reading standings, so a final read includes any in-flight submissions or reviews accepted before the deadline.
+
+Completion-only hunts expose each entry's progress and completion. Fastest-finish standings award one point per completed challenge. Entries that started sort by points and, for finishers, by elapsed time from scheduled kickoff to final verification. Manual review time counts. Exact ties share rank. Hosts see provisional standings until the review deadline. Registered participants can open final standings after that deadline. Manual submissions still pending at the cutoff remain on record and earn no points. The API treats them as expired and closes the review queue without a background job.
+
+Administrator authorization uses the internal user role. Unlisting removes an open public session from Explore and closes new session registrations. Cancellation closes gameplay and review and suppresses standings. The API allows cancellation before the review deadline and records each moderation action, administrator, reason and timestamp in the same transaction as the change. Moderators can view session metadata and moderation history. The host retains exclusive access to private evidence and reference photos.
 
 ## Portable deployment
 

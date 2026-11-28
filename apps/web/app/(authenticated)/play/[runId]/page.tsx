@@ -19,8 +19,10 @@ const challengeTypes = {
 };
 
 type Progress = { title: string; total: number } & (
-  { completed: true } |
-  { completed: false; position: number; closed: boolean; pendingAttemptId: string | null; rejectionFeedback: string | null; rejectedAttemptId: string | null;
+  { cancelled: true } |
+  { cancelled: false; completed: true } |
+  { cancelled: false; completed: false; position: number; closed: boolean; reviewExpired: boolean;
+    pendingAttemptId: string | null; rejectionFeedback: string | null; rejectedAttemptId: string | null;
     challenge: { id: string; title: string; instructions: string; type: keyof typeof challengeTypes; options: string[] } }
 );
 
@@ -65,9 +67,19 @@ export default async function PlayPage({ params, searchParams }: {
   if (!response.ok) throw new Error('Unable to load this hunt.');
   const progress: Progress = await response.json();
   const { feedback } = await searchParams;
+  if (progress.cancelled) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <BackToHunts />
+        <PageHeading title={progress.title} />
+        <p className="hunt-feedback">This session was cancelled.</p>
+      </div>
+    );
+  }
   if (progress.completed) {
     return (
       <div className="mx-auto max-w-2xl">
+        <LiveRefresh path={`challenge-runs/${runId}`} />
         <BackToHunts />
         <PageHeading title={progress.title} />
         <div className="overflow-hidden rounded-card border border-line bg-surface">
@@ -120,7 +132,7 @@ export default async function PlayPage({ params, searchParams }: {
               <p role="status"><StatusBadge tone="warning">Waiting for Gamemaster review</StatusBadge></p>
               <RefreshButton />
             </div>
-          ) : progress.closed ? <p className="hunt-feedback">The session has closed.</p> :
+          ) : progress.closed ? <p className="hunt-feedback">{progress.reviewExpired ? 'The review period ended before this submission was decided.' : 'The session has closed.'}</p> :
             challenge.type === 'PHOTO' ? (
               <PhotoForm key={`${challenge.id}/${progress.rejectedAttemptId ?? ''}`} path={`challenge-runs/${runId}/photos/${challenge.id}`} />
             ) : challenge.type === 'GPS' ? (

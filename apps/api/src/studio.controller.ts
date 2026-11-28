@@ -26,11 +26,24 @@ export class StudioController {
   @Header('Cache-Control', 'private, no-store')
   async load(@Headers('authorization') authorization: string | undefined): Promise<StudioResponse> {
     const { id: ownerId } = await this.profiles.getProfile(authorization);
-    const [cities, experiences] = await Promise.all([
+    const now = new Date();
+    const [cities, experiences, sessions] = await Promise.all([
       this.db.city.findMany({ where: { enabled: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, timeZone: true } }),
       this.db.experience.findMany({ where: { ownerId }, orderBy: { updatedAt: 'desc' } }),
+      this.db.gameSession.findMany({
+        where: {
+          hostId: ownerId, unlistedAt: null, cancelledAt: null, endsAt: { gt: now },
+          OR: [{ allowLateEntry: true }, { startsAt: { gt: now } }],
+        },
+        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+        select: { id: true, experienceId: true, startsAt: true, visibility: true, format: true },
+      }),
     ]);
-    return { cities, experiences: experiences.map(toStudioExperience) };
+    return {
+      cities,
+      experiences: experiences.map(toStudioExperience),
+      shareableSessions: sessions.map(session => ({ ...session, startsAt: session.startsAt.toISOString() })),
+    };
   }
 
   @Post()

@@ -638,6 +638,7 @@ Support scheduled sessions.
 - Require a valid invitation link or code.
 - Do not appear in public discovery.
 - Authentication remains mandatory.
+- Hosts can replace the join key while registration is open. Existing registrations stay active.
 
 ### Registration
 
@@ -678,6 +679,8 @@ Manual approval waiting time creates competition fairness concerns. Keep suffici
 Expose provisional standings during play and finalize results after the session and its configured review period close.
 
 The handling of pending submissions at session closing must be defined explicitly before competitive sessions are released.
+
+Phase 7 implements completion-only and fastest-finish sessions. Every approved challenge earns one point in fastest-finish standings. Completed entries rank by server verification time measured from scheduled kickoff, including time spent in manual review. Incomplete entries rank by points and share rank when tied. The host configures a review period of zero to 1,440 minutes after play closes, with 60 minutes as the default. Pending submissions remain reviewable until that cutoff. Unresolved submissions earn no points after the cutoff and remain in the session history.
 
 ## 17. Photo capture and media uploads
 

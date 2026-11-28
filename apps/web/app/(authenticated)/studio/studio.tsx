@@ -2,6 +2,7 @@
 
 import { coverUrlSchema, playerPreview, type Challenge, type ExperienceDraft, type StudioExperience, type StudioResponse } from '@questera/contracts';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useEffect, useRef, useState, useTransition, type Ref, type SetStateAction } from 'react';
 import type { saveStudio } from './actions';
 import { Compass } from '../../brand';
@@ -14,7 +15,7 @@ const blank = (cityId: string): ExperienceDraft => ({
   accessibility: '', safety: '', durationMinutes: 0, introduction: '', instructions: '', challenges: [],
 });
 
-export function Studio({ cities, experiences, save, mapsKey }: StudioResponse & { save: typeof saveStudio; mapsKey?: string }) {
+export function Studio({ cities, experiences, shareableSessions, save, mapsKey }: StudioResponse & { save: typeof saveStudio; mapsKey?: string }) {
   const [list, setList] = useState(experiences);
   const [selected, setSelected] = useState<StudioExperience>();
   const [draft, setDraft] = useState<ExperienceDraft>();
@@ -116,7 +117,7 @@ export function Studio({ cities, experiences, save, mapsKey }: StudioResponse & 
   }
 
   if (!draft) {
-    return <ExperienceLibrary {...{ cities, list, open }} headingRef={libraryHeading} />;
+    return <ExperienceLibrary {...{ cities, list, shareableSessions, open }} headingRef={libraryHeading} />;
   }
 
   const version = selected?.publishedVersion;
@@ -207,9 +208,10 @@ export function Studio({ cities, experiences, save, mapsKey }: StudioResponse & 
   );
 }
 
-function ExperienceLibrary({ cities, list, open, headingRef }: {
+function ExperienceLibrary({ cities, list, shareableSessions, open, headingRef }: {
   cities: StudioResponse['cities'];
   list: StudioExperience[];
+  shareableSessions: StudioResponse['shareableSessions'];
   open: (experience?: StudioExperience) => void;
   headingRef: Ref<HTMLHeadingElement>;
 }) {
@@ -234,8 +236,9 @@ function ExperienceLibrary({ cities, list, open, headingRef }: {
           {list.map((experience) => {
             const cover = coverUrlSchema.safeParse(experience.draft.coverUrl);
             const place = [experience.draft.neighborhood, cities.find((city) => city.id === experience.draft.cityId)?.name].filter(Boolean).join(', ');
+            const title = experience.draft.title || 'Untitled experience';
             return (
-              <li key={experience.id}>
+              <li className="studio-card-container" key={experience.id}>
                 <button type="button" className="studio-card" onClick={() => open(experience)}>
                   <span className="studio-card-cover">
                     {cover.success ? (
@@ -243,9 +246,30 @@ function ExperienceLibrary({ cities, list, open, headingRef }: {
                     ) : <span className="studio-cover-placeholder" aria-hidden="true"><Compass /></span>}
                     <span className="studio-badge">{experience.publishedVersion ? `Published v${experience.publishedVersion}` : 'Draft'}</span>
                   </span>
-                  <span className="studio-card-title">{experience.draft.title || 'Untitled experience'}</span>
+                  <span className="studio-card-title">{title}</span>
                   {place && <span className="studio-card-place">{place}</span>}
                 </button>
+                <details className="studio-card-settings" name="studio-card-settings" onKeyDown={(event) => {
+                  if (event.key === 'Escape' && event.currentTarget.open) {
+                    event.currentTarget.open = false;
+                    event.currentTarget.querySelector('summary')?.focus();
+                  }
+                }}>
+                  <summary aria-label={`Settings for ${title}`} title="Experience settings">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+                      strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M10 3h4l.6 2.5 1.5.9 2.5-.8 2 3.5-1.9 1.7v1.8l1.9 1.7-2 3.5-2.5-.8-1.5.9L14 21h-4l-.6-2.5-1.5-.9-2.5.8-2-3.5 1.9-1.7v-1.8L3.4 9.7l2-3.5 2.5.8 1.5-.9z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  </summary>
+                  <div className="studio-card-options">
+                    <button type="button" onClick={() => open(experience)}>Edit experience</button>
+                    {experience.publishedVersion > 0 && <Link href={`/studio/schedule?experience=${experience.id}`}>Schedule hunt</Link>}
+                    {shareableSessions.some(session => session.experienceId === experience.id) && (
+                      <Link href={`/studio/share?experience=${experience.id}`}>Share session</Link>
+                    )}
+                  </div>
+                </details>
               </li>
             );
           })}

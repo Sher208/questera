@@ -1,28 +1,33 @@
 import Link from 'next/link';
+import type { ProfileResponse, SessionStatus } from '@questera/contracts';
 import { gameRequest } from '../game-api';
 import { EmptyState, PageHeading, SectionPanel } from '../page-ui';
 
-type Session = { id: string; title: string; startsAt: string; status: 'UPCOMING' | 'ACTIVE' | 'CLOSED' };
+type Session = { id: string; title: string; startsAt: string; status: SessionStatus };
 
 const date = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' });
 const time = new Intl.DateTimeFormat('en-IN', { timeStyle: 'short', timeZone: 'Asia/Kolkata' });
 
 export default async function LivePage() {
-  const response = await gameRequest('sessions/hosted');
-  if (!response.ok) throw new Error('Unable to load hosted sessions.');
+  const [response, profileResponse] = await Promise.all([gameRequest('sessions/hosted'), gameRequest('me')]);
+  if (!response.ok || !profileResponse.ok) throw new Error('Unable to load hosted sessions.');
   const sessions: Session[] = await response.json();
+  const profile: ProfileResponse = await profileResponse.json();
   const active = sessions.filter(session => session.status === 'ACTIVE');
   const upcoming = sessions.filter(session => session.status === 'UPCOMING').reverse();
   const ended = sessions.filter(session => session.status === 'CLOSED');
+  const cancelled = sessions.filter(session => session.status === 'CANCELLED');
   const groups = [
     { title: 'In progress', sessions: active },
     { title: 'Upcoming', sessions: upcoming },
     { title: 'Past sessions', sessions: ended },
+    { title: 'Cancelled', sessions: cancelled },
   ];
 
   return (
     <>
-      <PageHeading title="Live sessions" description="Open a hosted hunt to review submissions and follow player progress." />
+      <PageHeading title="Live sessions" description="Open a hosted hunt to review submissions and follow player progress."
+        action={profile.capabilities.moderate && <Link className="button-secondary" href="/live/moderation">Moderate sessions</Link>} />
       {sessions.length === 0 && (
         <SectionPanel title="Hosted sessions">
           <EmptyState>Scheduled hunts will appear here.</EmptyState>

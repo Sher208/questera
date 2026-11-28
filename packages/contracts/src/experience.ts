@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Participation } from './scheduled-session.js';
 
 const text = (max: number) => z.string().trim().max(max);
 export const coverUrlSchema = z.url({ protocol: /^https$/ }).max(2048);
@@ -118,7 +119,18 @@ export type ExperienceDraft = z.infer<typeof experienceDraftSchema>;
 export type Challenge = z.infer<typeof challengeSchema>;
 export type StudioCity = { id: string; name: string; timeZone: string };
 export type StudioExperience = { id: string; revision: number; publishedVersion: number; draft: ExperienceDraft };
-export type StudioResponse = { cities: StudioCity[]; experiences: StudioExperience[] };
+export type StudioShareableSession = {
+  id: string;
+  experienceId: string;
+  startsAt: string;
+  visibility: 'PUBLIC' | 'PRIVATE';
+  format: Participation;
+};
+export type StudioResponse = {
+  cities: StudioCity[];
+  experiences: StudioExperience[];
+  shareableSessions: StudioShareableSession[];
+};
 
 export function playerPreview(draft: ExperienceDraft) {
   const { challenges, ...details } = draft;

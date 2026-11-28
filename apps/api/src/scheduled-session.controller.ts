@@ -6,10 +6,12 @@ import {
 } from '@nestjs/common';
 import { experienceDraftSchema, registerSessionSchema, scheduleSessionSchema } from '@questera/contracts';
 import { DatabaseService } from './database.service.js';
-import type { GameSession } from './generated/prisma/client.js';
+import type { Prisma } from './generated/prisma/client.js';
 import { PhotoStorageService } from './photo-storage.service.js';
 import { snapshotEvents } from './snapshot-events.js';
 import { ProfileService } from './profile.service.js';
+import { inviteDigest, lockSession, requireRegistrationOpen, reviewEndsAt, sessionStatus, teamRosterLocked } from './session-policy.js';
+import { sessionRoster, standingsFor } from './session-standings.js';
 
 @Controller({ path: 'sessions', version: '1' })
 export class ScheduledSessionController {
@@ -33,17 +35,14 @@ export class ScheduledSessionController {
     });
     if (!experience) throw new NotFoundException();
     const inviteCode = details.visibility === 'PRIVATE' ? randomBytes(32).toString('hex') : null;
-    const session = await this.db.gameSession.create({
+    const { id } = await this.db.gameSession.create({
       data: {
-        ...details,
-        hostId,
-        versionNumber: experience.publishedVersion,
-        startsAt: start,
-        endsAt: end,
-        inviteDigest: inviteCode ? digest(inviteCode).toString('hex') : null,
+        ...details, hostId, versionNumber: experience.publishedVersion, startsAt: start, endsAt: end,
+        inviteDigest: inviteCode ? inviteDigest(inviteCode) : null,
       },
+      select: { id: true },
     });
-    return { id: session.id, inviteCode };
+    return { id, inviteCode };
   }
 
   @Get()
@@ -61,7 +60,7 @@ export class ScheduledSessionController {
     const now = new Date();
     const sessions = await this.db.gameSession.findMany({
       where: {
-        visibility: 'PUBLIC',
+        visibility: 'PUBLIC', unlistedAt: null, cancelledAt: null,
         endsAt: { gt: now },
         ...(cursor && { OR: [
           { startsAt: { gt: cursor.startsAt } },
@@ -74,12 +73,12 @@ export class ScheduledSessionController {
     });
     const page = sessions.slice(0, 50);
     return {
-      sessions: page.map(({ id, startsAt, endsAt, capacity, allowLateEntry, version, _count }) => {
+      sessions: page.map(({ id, startsAt, endsAt, capacity, allowLateEntry, format, competition, version, _count }) => {
         const { title, meetingPoint } = experienceDraftSchema.parse(version.snapshot);
         return {
           id, title, city: version.experience.city.name, meetingPoint, startsAt, endsAt,
           registrationOpen: endsAt > now && (allowLateEntry || startsAt > now),
-          format: 'SOLO', availableSeats: capacity - _count.registrations,
+          format, competition, availableSeats: capacity - _count.registrations,
         };
       }),
       nextCursor: sessions.length > page.length ? page.at(-1)?.id : null,
@@ -95,8 +94,9 @@ export class ScheduledSessionController {
       include: { version: { select: { snapshot: true } } },
     });
     const now = new Date();
-    return sessions.map(({ id, startsAt, endsAt, version }) => ({
-      id, startsAt, endsAt, status: sessionStatus(startsAt, endsAt, now), title: experienceDraftSchema.parse(version.snapshot).title,
+    return sessions.map(session => ({
+      id: session.id, startsAt: session.startsAt, endsAt: session.endsAt,
+      status: sessionStatus(session, now), title: experienceDraftSchema.parse(session.version.snapshot).title,
     }));
   }
 
@@ -107,44 +107,56 @@ export class ScheduledSessionController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     const { id: hostId } = await this.profiles.getProfile(auth);
-    const session = await this.db.gameSession.findFirst({
-      where: { id, hostId },
-      include: {
-        version: { select: { snapshot: true } },
-        referencePhotos: { select: { challengeId: true, objectKey: true } },
-        registrations: {
-          orderBy: [{ registeredAt: 'asc' }, { playerId: 'asc' }],
-          include: { player: { select: { displayName: true } }, run: { select: { id: true, position: true } } },
-        },
-      },
+    return this.db.$transaction(tx => this.liveSnapshot(tx, id, hostId));
+  }
+
+  private async liveSnapshot(tx: Prisma.TransactionClient, id: string, hostId: string) {
+    const session = await lockSession(tx, id, 'snapshot');
+    if (!session || session.hostId !== hostId) throw new NotFoundException();
+    const now = new Date();
+    const { snapshot } = await tx.experienceVersion.findUniqueOrThrow({
+      where: { experienceId_number: { experienceId: session.experienceId, number: session.versionNumber } },
+      select: { snapshot: true },
     });
-    if (!session) throw new NotFoundException();
-    const { title, challenges } = experienceDraftSchema.parse(session.version.snapshot);
-    const references = new Map(session.referencePhotos.map(({ challengeId, objectKey }) => [
+    const { title, challenges } = experienceDraftSchema.parse(snapshot);
+    const referencePhotos = await tx.sessionReferencePhoto.findMany({
+      where: { sessionId: id }, select: { challengeId: true, objectKey: true },
+    });
+    const references = new Map(referencePhotos.map(({ challengeId, objectKey }) => [
       challengeId, createHash('sha256').update(objectKey).digest('hex'),
     ]));
-    const attempts = await this.db.challengeAttempt.findMany({
+    const roster = await sessionRoster(tx, session);
+    const registeredPlayers = await tx.sessionRegistration.count({ where: { sessionId: id } });
+    const attempts = await tx.challengeAttempt.findMany({
       where: { run: { sessionId: id }, OR: [{ status: 'PENDING' }, { reviewedAt: { not: null } }, { photo: { isNot: null } }] },
       orderBy: [{ createdAt: 'asc' }, { runId: 'asc' }, { id: 'asc' }],
-      include: { photo: { select: { attemptId: true } }, run: { select: { player: { select: { displayName: true } } } } },
+      include: {
+        photo: { select: { attemptId: true } }, submittedBy: { select: { displayName: true } },
+        run: { select: { team: { select: { name: true } } } },
+      },
     });
-    const activity = attempts.map(({ runId, id, run, challengeId, status, answer, photo, createdAt, reviewedAt, feedback }) => {
+    const reviewOpen = !session.cancelledAt && now < reviewEndsAt(session);
+    const activity = attempts.map(({ runId, id, run, submittedBy, challengeId, status, answer, photo, createdAt, reviewedAt, feedback }) => {
       const challenge = challenges.find(item => item.id === challengeId);
-      return { runId, id, challengeId, player: run.player.displayName, challenge: challenge?.title,
-        criteria: challenge?.criteria, status, answer, hasPhoto: !!photo, createdAt, reviewedAt, feedback };
+      return { runId, id, challengeId, player: submittedBy.displayName, team: run.team?.name, challenge: challenge?.title,
+        criteria: challenge?.criteria, status: status === 'PENDING' && !reviewOpen ? 'EXPIRED' : status,
+        answer, hasPhoto: !!photo, createdAt, reviewedAt, feedback };
     });
     return {
-      title, total: challenges.length,
-      roster: session.registrations.map(({ playerId, player, run }) => ({
-        playerId, name: player.displayName, started: !!run, completed: run?.position ?? 0,
+      title, total: challenges.length, format: session.format, registeredPlayers, status: sessionStatus(session, now),
+      unlisted: !!session.unlistedAt,
+      reviewEndsAt: reviewEndsAt(session), reviewOpen,
+      standings: standingsFor(session, now, roster),
+      roster: roster.map(({ id, name, members, run }) => ({
+        id, name, members, started: !!run, completed: run?.position ?? 0,
         challenge: run && challenges[run.position]?.title,
       })),
       photoChallenges: challenges.filter(item => item.type === 'PHOTO' && item.mode === 'MANUAL').map(item => ({
         id: item.id, title: item.title, referenceVersion: references.get(item.id),
       })),
       queue: activity.filter(item => item.status === 'PENDING'),
-      activity: activity.sort((a, b) => (b.reviewedAt ?? b.createdAt).getTime() - (a.reviewedAt ?? a.createdAt).getTime()).slice(0, 30).map(({ id, runId, player, challenge, status, createdAt, reviewedAt, feedback }) => ({
-        id, runId, player, challenge, status, createdAt, reviewedAt, feedback,
+      activity: activity.sort((a, b) => (b.reviewedAt ?? b.createdAt).getTime() - (a.reviewedAt ?? a.createdAt).getTime()).slice(0, 30).map(({ id, runId, player, team, challenge, status, createdAt, reviewedAt, feedback }) => ({
+        id, runId, player, team, challenge, status, createdAt, reviewedAt, feedback,
       })),
     };
   }
@@ -209,16 +221,60 @@ export class ScheduledSessionController {
     const registrations = await this.db.sessionRegistration.findMany({
       where: { playerId },
       orderBy: [{ session: { startsAt: 'desc' } }, { sessionId: 'asc' }],
-      include: { session: { include: { version: { select: { snapshot: true } } } }, run: { select: { id: true, position: true } } },
+      include: {
+        session: { include: { version: { select: { snapshot: true } } } },
+        run: { select: { id: true, position: true } },
+        team: { select: {
+          name: true, createdAt: true, captainId: true, run: { select: { id: true, position: true } },
+          members: { orderBy: [{ registeredAt: 'asc' }, { playerId: 'asc' }], select: { player: { select: { displayName: true } } } },
+        } },
+      },
     });
     const now = new Date();
-    return registrations.map(({ session, run }) => {
+    return registrations.map(({ session, run: soloRun, team }) => {
       const { title, challenges } = experienceDraftSchema.parse(session.version.snapshot);
+      const run = soloRun ?? team?.run;
+      const status = sessionStatus(session, now);
       return {
         id: session.id, title, startsAt: session.startsAt, endsAt: session.endsAt,
-        status: sessionStatus(session.startsAt, session.endsAt, now),
+        status, format: session.format, competition: session.competition, reviewEndsAt: reviewEndsAt(session),
         completed: (run?.position ?? 0) >= challenges.length,
         runId: run?.id ?? null,
+        team: team && {
+          name: team.name, captain: team.captainId === playerId, locked: teamRosterLocked(session, team, now),
+          members: team.members.map(({ player }) => player.displayName ?? 'Player'),
+        },
+        canFormTeam: session.format === 'TEAM' && !team &&
+          (status === 'UPCOMING' || (status === 'ACTIVE' && session.allowLateEntry)),
+      };
+    });
+  }
+
+  @Get(':id/results')
+  @Header('Cache-Control', 'private, no-store')
+  async results(
+    @Headers('authorization') auth: string | undefined,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const { id: playerId } = await this.profiles.getProfile(auth);
+    return this.db.$transaction(async tx => {
+      const session = await lockSession(tx, id, 'snapshot');
+      if (!session || session.cancelledAt || session.competition !== 'FASTEST_FINISH') throw new NotFoundException();
+      const registration = await tx.sessionRegistration.findUnique({
+        where: { sessionId_playerId: { sessionId: id, playerId } },
+        select: { run: { select: { id: true } }, team: { select: { run: { select: { id: true } } } } },
+      });
+      if (!registration) throw new NotFoundException();
+      const now = new Date();
+      const deadline = reviewEndsAt(session);
+      const { snapshot } = await tx.experienceVersion.findUniqueOrThrow({
+        where: { experienceId_number: { experienceId: session.experienceId, number: session.versionNumber } },
+        select: { snapshot: true },
+      });
+      return {
+        title: experienceDraftSchema.parse(snapshot).title, reviewEndsAt: deadline,
+        viewerRunId: registration.run?.id ?? registration.team?.run?.id ?? null,
+        standings: now < deadline ? null : standingsFor(session, now, await sessionRoster(tx, session)),
       };
     });
   }
@@ -235,35 +291,42 @@ export class ScheduledSessionController {
     if (!parsed.success) throw new BadRequestException('Provide a valid invitation code.');
     return this.db.$transaction(async (tx) => {
       // All registrations for this session acquire the same lock before counting seats.
-      const [session] = await tx.$queryRaw<GameSession[]>`
-        SELECT * FROM "GameSession" WHERE "id" = ${sessionId}::uuid FOR UPDATE
-      `;
+      const session = await lockSession(tx, sessionId, 'write');
       if (!session) throw new NotFoundException();
       const existing = await tx.sessionRegistration.findUnique({
         where: { sessionId_playerId: { sessionId, playerId } },
       });
       if (existing) return existing;
       const { inviteCode } = parsed.data;
+      if (session.unlistedAt || session.cancelledAt) throw new NotFoundException();
       if (session.visibility === 'PRIVATE' &&
-          (!inviteCode || !session.inviteDigest || !timingSafeEqual(digest(inviteCode), Buffer.from(session.inviteDigest, 'hex')))) {
+          (!inviteCode || !session.inviteDigest ||
+            !timingSafeEqual(Buffer.from(inviteDigest(inviteCode), 'hex'), Buffer.from(session.inviteDigest, 'hex')))) {
         throw new NotFoundException();
       }
       const occupied = await tx.sessionRegistration.count({ where: { sessionId } });
       if (occupied >= session.capacity) throw new ConflictException('This session is full.');
-      const now = new Date();
-      if (now >= session.endsAt || (!session.allowLateEntry && now >= session.startsAt)) {
-        throw new ConflictException('Registration is closed.');
-      }
+      requireRegistrationOpen(session, new Date());
       return tx.sessionRegistration.create({ data: { sessionId, playerId } });
     });
   }
-}
 
-function digest(code: string) {
-  return createHash('sha256').update(code).digest();
-}
-
-function sessionStatus(startsAt: Date, endsAt: Date, now: Date) {
-  if (now < startsAt) return 'UPCOMING';
-  return now >= endsAt ? 'CLOSED' : 'ACTIVE';
+  @Post(':id/invitations')
+  @Header('Cache-Control', 'private, no-store')
+  async replaceInvitation(
+    @Headers('authorization') auth: string | undefined,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const { id: hostId } = await this.profiles.getProfile(auth);
+    return this.db.$transaction(async tx => {
+      const session = await lockSession(tx, id, 'write');
+      if (!session || session.hostId !== hostId || session.visibility !== 'PRIVATE' || session.unlistedAt) {
+        throw new NotFoundException();
+      }
+      requireRegistrationOpen(session, new Date());
+      const inviteCode = randomBytes(32).toString('hex');
+      await tx.gameSession.update({ where: { id }, data: { inviteDigest: inviteDigest(inviteCode) } });
+      return { id, inviteCode };
+    });
+  }
 }

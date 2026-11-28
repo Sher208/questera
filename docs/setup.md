@@ -137,7 +137,7 @@ Run `pnpm lint`, `pnpm typecheck`, and `pnpm build` after changes.
 ### Explore, My Hunts and Play walkthrough
 
 1. Apply migrations and start the apps. Schedule a public solo session using the API above and use a published experience with a story card and an automatic text challenge.
-2. In Explore, register as a separate signed-in player. Confirm the hunt appears in My Hunts and cannot be started before kickoff. For a private session, select Join private hunt at the top of Explore and enter the session ID and invitation code.
+2. In Explore, register as a separate signed-in player. Confirm the hunt appears in My Hunts and cannot be started before kickoff. For a private session, select **Join with a hunt key** at the top of Explore and paste the host's hunt key.
 3. At kickoff, reload My Hunts and select Start hunt. Acknowledge the story, submit a wrong answer, then submit the correct answer. Confirm the completion count, reload the page and open the result again from My Hunts.
 4. Register in a second session for the same published version. Confirm that session starts at its first challenge. Try opening either run as an unrelated account and expect a 404.
 5. After closing, confirm saved results remain readable and new attempts return 409. For a manual challenge, submit before closing and use the host account to review via the challenge-run endpoint. Confirm the player can refresh to see the decision and that a non-host cannot review.
@@ -164,11 +164,11 @@ Phase 5 local verification applied all six migrations to PostgreSQL. A loopback 
 
 The signed-in Chrome walkthrough used a private one-seat event, **Cubbon Park — Chrome walkthrough**. Publish a Studio experience with a story card, an automatic text answer, and a manual text review, then schedule it as private with the session API. The Chrome run confirmed rejection of an incorrect invitation code, registration with the valid code, story progression, incorrect and correct answers, and Live rejection feedback followed by resubmission and approval. The player and Live tabs updated without manual reloads, and My Hunts showed the saved result at a 375 px mobile viewport without horizontal overflow. One Clerk account acted as host and player in separate tabs. Real photo upload and cross-account access remain outside this browser walkthrough.
 
-To check shared page styling, open Live, a hosted session, Explore, My Hunts and a saved Play result using the signed-in Chrome walkthrough account. Confirm that the headings and bordered panels match across these pages. In the hosted session, check the review count, player progress and activity on desktop and at 375 px. The review queue should appear first in the single-column mobile layout. Main navigation has four destinations. Competitive standings are planned for Live and hunt results in Phase 7.
+To check shared page styling, open Live, a hosted session, Explore, My Hunts and a saved Play result using the signed-in Chrome walkthrough account. Confirm that the headings and bordered panels match across these pages. In the hosted session, check the review count, player progress and activity on desktop and at 375 px. The review queue should appear first in the single-column mobile layout. Main navigation has four destinations.
 
 The Play redesign was checked in signed-in Chrome at 375 px. From My Hunts, open an active hunt, advance a story card and submit a wrong written answer. Confirm that the challenge type and completed count appear as badges, the progress indicator advances only after successful submissions, and the retry message appears beside the current challenge. Open a completed run from My Hunts and verify the total and return link. The Chrome walkthrough checked story, written answer and completion layouts without horizontal overflow. Real photo evidence remains covered by the separate storage walkthrough.
 
-The dedicated private hunt entry was checked in signed-in Chrome at 375 px. Open Explore and select the header’s Join private hunt button. An incorrect code should show an error on the invitation page. A valid code should redirect to My Hunts with the session listed.
+The dedicated private hunt entry was checked in signed-in Chrome at 375 px. Open Explore and select **Join with a hunt key**. An incorrect key should show an error. A valid key should redirect to My Hunts with the session listed.
 
 For the Studio mobile step navigation, open a new experience in Chrome at 320 px or 390 px. Confirm the six labels stay on one horizontally scrollable row. Use Next to reach Preview, then select Basics and confirm the active button scrolls back into view. The page itself should have no horizontal overflow.
 
@@ -197,3 +197,42 @@ Local verification applied all nine migrations to an isolated PostgreSQL/PostGIS
 ### Pixel 8 field verification
 
 Publish a QA hunt with checkpoints at accessible locations in Bengaluru, including an open area and a spot with tall buildings or tree cover. On a Pixel 8, open the HTTPS QA site in Chrome, enable precise location, and follow the player flow. At each stop, take repeated readings at the target and at known points near and beyond the chosen radius. Allow at least five seconds between checks. During the experiment, inspect the browser reading and record its reported accuracy, time to obtain a fix, and the verification result. Run a second session with adjusted thresholds to see whether they reduce incorrect rejections at the target and incorrect approvals outside the area. Use those observations to select production thresholds.
+
+## Phase 7 teams and competition
+
+Apply `20261128000000_team_competition` with `pnpm --filter @questera/api exec prisma migrate deploy` and restart both apps. Existing sessions default to solo play, completion only and a 60-minute review period. Phase 7 uses the existing Clerk, PostgreSQL and media configuration.
+
+In Studio, publish an experience and use its card's settings menu to select **Schedule hunt**. Enter kickoff and close in IST. The scheduling API also accepts `format` (`SOLO` or `TEAM`), `competition` (`COMPLETION` or `FASTEST_FINISH`) and integer `reviewMinutes` (0 to 1,440).
+
+After scheduling, select **Share session** from the card settings. Copy a public hunt key or generate a new private key while registration is open. The private scheduling confirmation also shows the initial key. A replacement private key invalidates the old one and preserves existing registrations. Players paste a hunt key in **Explore → Join with a hunt key**. A previously saved session ID and invitation code can be entered together as `<session-id>.<invitation-code>`.
+
+Fastest finish awards one point per approved challenge. Finish time runs from the scheduled kickoff to final verification, including host review time. Finishers sort by time, and incomplete entries sort by points. Exact ties share rank. Only entries that started appear in standings. Play closes at the scheduled end. The host can finish existing reviews during the configured review period. Pending submissions earn no points after the review deadline. Cancelling a session suppresses its standings.
+
+The Phase 7 API uses the same bearer token and `/api/v1` prefix as solo gameplay.
+
+| Endpoint | Request |
+| --- | --- |
+| `POST /sessions/<id>/invitations` | The host can replace a private session's invitation code while registration is open. |
+| `POST /sessions/<id>/teams` | `{ "name": "Trailfinders" }` from a registered player |
+| `POST /sessions/<id>/teams/invitations` | `{}` from the team captain |
+| `POST /sessions/<id>/teams/join` | `{ "inviteCode": "<team code>" }` from a registered player |
+| `POST /challenge-runs/sessions/<id>` | `{}` from a registered solo player or team member at kickoff |
+| `GET /sessions/<id>/results` | Registered player access to ranked results. The standings field is null before finalization. |
+| `GET /moderation/sessions` | Administrator access to session metadata and moderation history |
+| `POST /moderation/sessions/<id>` | `{ "action": "UNLIST", "reason": "<reason>" }` or the same request with `CANCEL` |
+
+### Walkthrough
+
+1. Publish a hunt with a story card and a manual review challenge. From Studio, schedule it as a public team hunt with fastest finish, enough seats for four test accounts, a short review period and late entry enabled. Before kickoff, verify Explore shows the format, rules and available seats.
+2. Register each player in Explore. In My Hunts, one player opens **Start a team**, enters a name, and selects **Create team**. They create and copy a team code. A second player opens **Join a friend’s team** on the same hunt and pastes that code. Verify the team appears in the host's Live dashboard. Generate a replacement code and verify a registered player cannot use the old one.
+3. At kickoff, verify the original team roster locks. Create a second team during play and verify that a registered teammate can join until a member starts the run. Starting simultaneously from two teammates should return the same run. Verify an unrelated player cannot open the run or see the team's evidence.
+4. Submit from one teammate and verify the other teammate's Play view updates. Send a manual submission from the other teammate. Check Live shows the team and the submitting player. Confirm teammate and non-host review attempts return 404. Approve as the host after play closes and before the review deadline. Verify the team result updates and the completion timestamp includes the review time.
+5. Leave a second submission pending past the review deadline. Confirm it disappears from the actionable queue, an attempted review returns 409 and the entry receives no point for that challenge. Verify Live shows final standings. Open them in My Hunts as a registered player and verify the player or team row is highlighted. Verify another account without a registration receives 404 from `GET /sessions/<id>/results`. Repeat with a solo completion-only session and confirm normal progress and completion.
+6. Use an administrator account configured through the internal `User.role` column. In Live, open **Moderate sessions**, unlist a separate open public session with a reason, and verify Explore hides it and the API refuses new registrations. Confirm a previously registered player still has access. Cancel the session with a reason and verify Play and review stop. Confirm the actions and reasons appear in the moderation history. The moderation API returns 403 for ordinary members.
+7. Run `pnpm lint`, `pnpm typecheck` and `pnpm build`. In PostgreSQL, inspect `SessionRegistration.teamId`, `ChallengeRun.completedAt`, `ChallengeAttempt.submittedById` and `SessionModeration`. Confirm that one team has a single shared run, each attempt identifies its submitter, and the moderation history records both actions.
+
+To check the card actions, open the gear menu on a draft and verify **Edit experience** opens the editor. Open **Schedule hunt** from a published card, then use **Share session** on a card with an open session. Generate and copy a new private key. As a player without a registration, verify the old key fails and the new key joins the session through Explore. As an already registered player, confirm My Hunts still shows the session. Check the corresponding public session uses its ID as the key.
+
+Authenticated Chrome verified the edit action, the schedule menu at 375 px, private key generation and copying, and the invalid-key message in Explore. A rolled-back PostgreSQL walkthrough verified host authorization, closed registration, private key replacement, retention of existing registrations, and joins with public and private keys.
+
+Local verification applied all ten migrations to PostgreSQL 17 with PostGIS. Prisma reported zero schema drift, and a separate upgrade preserved an existing solo run and backfilled its attempt submitter. A Nest HTTP walkthrough with fixture identities verified concurrent registration and shared starts, team roster locks, participant authorization, GPS progression, SSE, review timing, standings and moderation. Chrome verified Studio scheduling and moderation on desktop, team and standings flows at 375 px, and Live updates. Lint, typecheck and the API build passed. The production web build passed with `pnpm --filter @questera/web exec next build --webpack` after the default Turbopack build encountered a local CSS worker port restriction. The Phase 7 browser walkthrough used local fixture identities. Live Clerk sign-in and QA field verification remain pending.

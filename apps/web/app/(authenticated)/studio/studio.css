@@ -16,6 +16,66 @@
   text-align: left;
 }
 
+.studio-card-container {
+  position: relative;
+  min-width: 0;
+}
+
+.studio-card-settings {
+  position: absolute;
+  inset-block-start: .625rem;
+  inset-inline-end: .625rem;
+}
+
+.studio-card-settings[open] {
+  z-index: 2;
+}
+
+.studio-card-settings summary {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  margin-inline-start: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  background: white;
+  cursor: pointer;
+  list-style: none;
+}
+
+.studio-card-settings summary::-webkit-details-marker {
+  display: none;
+}
+
+.studio-card-options {
+  display: grid;
+  min-width: 11rem;
+  gap: .125rem;
+  margin-top: .375rem;
+  padding: .375rem;
+  border: 1px solid var(--color-line);
+  border-radius: .75rem;
+  background: white;
+  box-shadow: 0 8px 20px #29231e1a;
+}
+
+.studio-card-options :is(a, button) {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  padding-inline: .75rem;
+  border-radius: .5rem;
+  text-align: left;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.studio-card-options :is(a, button):hover,
+.studio-card-settings summary:hover {
+  background: var(--color-surface);
+}
+
 .studio-card-cover {
   position: relative;
   display: block;

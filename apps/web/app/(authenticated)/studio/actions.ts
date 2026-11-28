@@ -26,7 +26,10 @@ export async function loadStudio(): Promise<StudioResponse> {
 export async function saveStudio(input: unknown): Promise<{ experience?: StudioExperience; errors?: string[] }> {
   const parsed = studioMutationSchema.safeParse(input);
   if (!parsed.success) {
-    return { errors: parsed.error.issues.map(({ path, message }) => `${path.slice(1).join('.')}: ${message}`) };
+    return { errors: parsed.error.issues.map(({ path, message }) => {
+      const label = path[0] === 'draft' ? path.slice(1).join('.') : path.join('.');
+      return label ? `${label}: ${message}` : message;
+    }) };
   }
   try {
     const response = await studioRequest(JSON.stringify(parsed.data));
