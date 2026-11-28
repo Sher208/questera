@@ -69,7 +69,7 @@ pnpm --filter @questera/api exec prisma migrate status
 
 Expect redirects to sign-in for the web routes, HTTP 401 for both API calls, and an up-to-date migration status. With Clerk configured, also check that `Authorization: Bearer invalid` returns HTTP 401.
 
-In a private browser window, open `/profile` and sign in with Google. Confirm Profile displays Player and Gamemaster, revisit it, and check that the same Clerk subject has one database row. Use desktop and a 375 px mobile viewport to check the navigation placement, active item, keyboard focus and sign-out. After signing out, a direct link to Studio should redirect again.
+In a private browser window, open `/profile` and sign in with Google. Confirm Profile displays Player and Gamemaster, revisit it, and check that the same Clerk subject has one database row. On desktop and at 375 px, open the avatar popover, check both workspace links and use **Manage account** to open `/profile`. Open it with the keyboard, tab to the first link and press Escape to confirm focus returns to the avatar. Reopen it and click outside to dismiss it. Copy a direct Studio link, choose **Sign out** in the popover, and confirm `/sign-in` opens. Reopen the Studio link to confirm it redirects to sign-in.
 
 ```bash
 docker compose exec -T db psql -U questera -d questera -c 'SELECT id, role FROM "User";'

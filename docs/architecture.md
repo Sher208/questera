@@ -22,7 +22,7 @@ Studio’s author-only preview uses a projection that omits expected answers, to
 
 Public and authenticated routes share the Tailwind theme and component styles in `apps/web/app/globals.css`. Server and client routes reuse the headings, panels, empty states and status badges in `page-ui.tsx`, plus the shared button and form styles. Web routes import icons directly from Lucide React. The signed-in account menu provides Player and Gamemaster workspace links. The current route determines the workspace, including direct links to Studio and Sessions. Each workspace has its own destinations in the collapsible desktop sidebar and safe-area-aware mobile bottom bar. A browser cookie stores the desktop sidebar preference for server rendering. Explore uses the Bengaluru destination artwork and shows registration, timing and meeting details in hunt cards. Studio uses the same form styles and keeps its editor layout local to the route.
 
-The authenticated avatar menu provides workspace navigation and account management. Questera renders the account UI using the signed-in Clerk user and session resources. Clerk handles name updates and device sign-out. The page loads Questera capabilities independently from `GET /api/v1/me`.
+The authenticated avatar opens a Questera popover with workspace links, a link to `/profile` and sign-out for the current Clerk session. Questera renders the Profile page using the signed-in Clerk user and session resources. Clerk handles name updates and device sign-out. The page loads Questera capabilities independently from `GET /api/v1/me`.
 
 ### Challenge engine
 

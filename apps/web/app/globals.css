@@ -241,6 +241,22 @@
     @apply col-start-2 row-start-1 flex items-center justify-self-end gap-2;
   }
 
+  .account-popover {
+    @apply fixed m-0 w-64 overflow-auto rounded-card border border-line bg-white p-1.5 text-ink shadow-lg;
+    inset: 3.75rem 1rem auto auto;
+    max-width: calc(100vw - 2rem);
+    max-height: calc(100dvh - 5rem);
+    top: calc(anchor(bottom, 3.25rem) + .5rem);
+    right: anchor(right, 1rem);
+  }
+
+  .account-option {
+    @apply flex min-h-11 w-full items-center gap-2.5 rounded-control px-3 py-2 text-start text-sm
+      font-medium hover:bg-tint focus-visible:outline-offset-[-2px];
+  }
+
+  .account-option svg { @apply size-4 shrink-0; }
+
   .app-sidebar > .brand { @apply col-start-1 row-start-1; }
   .sidebar-toggle { display: none; }
 
@@ -298,6 +314,12 @@
 
     .header-account {
       @apply col-span-full row-start-5 justify-self-stretch border-t border-line pt-1;
+    }
+
+    .account-popover {
+      inset: auto auto 4.25rem 1rem;
+      bottom: calc(anchor(top, 3.75rem) + .5rem);
+      left: anchor(left, 1rem);
     }
 
     .app-shell[data-sidebar-collapsed="true"] {
