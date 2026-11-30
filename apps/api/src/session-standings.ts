@@ -2,7 +2,7 @@ import type { Standings } from '@questera/contracts';
 import type { GameSession, Prisma } from './generated/prisma/client.js';
 import { reviewEndsAt } from './session-policy.js';
 
-const selectRun = { id: true, position: true, completedAt: true } as const;
+const selectRun = { id: true, position: true, completedAt: true, attempts: { select: { challengeId: true, answer: true, status: true } } } as const;
 
 export async function sessionRoster(tx: Prisma.TransactionClient, session: GameSession) {
   if (session.format === 'TEAM') {

@@ -43,7 +43,7 @@ export function LocationForm({ challengeId, submit }: {
         const result = await submit(retry.current);
         if (result !== 'RETRY') retry.current = null;
         setMessage(messages[result]);
-        if (result === 'VERIFIED' || result === 'CONFLICT') router.refresh();
+        if (result !== 'RETRY' && result !== 'UNAVAILABLE') router.refresh();
       } catch {
         setMessage(messages.UNAVAILABLE);
       }

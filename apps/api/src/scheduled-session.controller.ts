@@ -4,7 +4,7 @@ import {
   BadRequestException, Body, ConflictException, Controller, Get, Header, Headers,
   NotFoundException, Param, ParseUUIDPipe, Post, Query, Req, Sse, StreamableFile,
 } from '@nestjs/common';
-import { experienceDraftSchema, registerSessionSchema, scheduleSessionSchema,
+import { experienceDraftSchema, progressionState, registerSessionSchema, scheduleSessionSchema,
   type HostedActivity, type HostedSession, type HostedSessionSnapshot } from '@questera/contracts';
 import { DatabaseService } from './database.service.js';
 import type { GameSession, Prisma } from './generated/prisma/client.js';
@@ -132,7 +132,8 @@ export class ScheduledSessionController {
       where: { experienceId_number: { experienceId: session.experienceId, number: session.versionNumber } },
       select: { snapshot: true },
     });
-    const { title, meetingPoint, challenges } = experienceDraftSchema.parse(snapshot);
+    const draft = experienceDraftSchema.parse(snapshot);
+    const { title, meetingPoint, challenges } = draft;
     const referencePhotos = await tx.sessionReferencePhoto.findMany({
       where: { sessionId: id }, select: { challengeId: true, objectKey: true },
     });
@@ -162,10 +163,12 @@ export class ScheduledSessionController {
       unlisted: !!session.unlistedAt,
       registrationOpen: !session.unlistedAt && registrationOpen(session, now),
       standings: standingsFor(session, now, roster),
-      roster: roster.map(({ id, name, members, run }) => ({
-        id, name, members, started: !!run, completed: run?.position ?? 0,
-        challenge: run ? challenges[run.position]?.title : undefined,
-      })),
+      roster: roster.map(({ id, name, members, run }) => {
+        const state = run ? progressionState(draft, run.attempts) : null;
+        const available = challenges.filter(item => ['AVAILABLE', 'PENDING_REVIEW'].includes(state?.states.get(item.id) ?? ''));
+        return { id, name, members, started: !!run, completed: run?.position ?? 0,
+          challenge: run?.completedAt ? 'Hunt complete' : available.length > 1 ? `${available.length} challenges open` : available[0]?.title };
+      }),
       photoChallenges: challenges.filter(item => item.type === 'PHOTO' && item.mode === 'MANUAL').map(item => ({
         id: item.id, title: item.title, referenceVersion: references.get(item.id),
       })),
@@ -238,27 +241,27 @@ export class ScheduledSessionController {
       orderBy: [{ session: { startsAt: 'desc' } }, { sessionId: 'asc' }],
       include: {
         session: { include: { version: { select: { snapshot: true } } } },
-        run: { select: { id: true, position: true } },
+        run: { select: { id: true, position: true, completedAt: true } },
         ledTeam: { select: { requests: {
           orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
           select: { id: true, status: true, recipient: { select: { displayName: true } } },
         } } },
         team: { select: {
-          name: true, createdAt: true, captainId: true, run: { select: { id: true, position: true } },
+          name: true, createdAt: true, captainId: true, run: { select: { id: true, position: true, completedAt: true } },
           members: { orderBy: [{ registeredAt: 'asc' }, { playerId: 'asc' }], select: { player: { select: { displayName: true } } } },
         } },
       },
     });
     const now = new Date();
     return registrations.map(({ session, run: soloRun, team, ledTeam }) => {
-      const { title, challenges } = experienceDraftSchema.parse(session.version.snapshot);
+      const { title } = experienceDraftSchema.parse(session.version.snapshot);
       const run = soloRun ?? team?.run;
       const status = sessionStatus(session, now);
       const locked = team ? teamRosterLocked(session, team, now) : false;
       return {
         id: session.id, title, startsAt: session.startsAt, endsAt: session.endsAt,
         status, format: session.format, competition: session.competition, reviewEndsAt: reviewEndsAt(session),
-        completed: (run?.position ?? 0) >= challenges.length,
+        completed: !!run?.completedAt,
         runId: run?.id ?? null,
         team: team && {
           name: team.name, captain: team.captainId === playerId, locked,
