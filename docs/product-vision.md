@@ -6,6 +6,8 @@ Discovery should feel like a premium experience marketplace. Studio should let c
 
 Build the responsive web application first. Native Android will use the same backend when the responsive platform is functional.
 
+Players can install the web app to their home screen and open My Hunts directly. Account provides installation guidance and a browser install button when supported. Phase 9’s first increment provides a reconnect page when a full navigation fails. Hunt content, evidence submissions, GPS verification and live decisions require connectivity. Only server-confirmed progress is saved; the app does not queue offline submissions or keep private hunt pages for offline use.
+
 A single account can switch between two workspaces from the account menu. Player contains Explore and My Hunts. Gamemaster contains Overview, Studio and Sessions. Each workspace keeps its own destinations within reach on desktop and mobile. The account menu also provides account settings. Studio lets Gamemasters save drafts, configure ordered challenges, preview the player view and publish versions. Experience cards surface edit, schedule and share actions when available. Players can register for solo or team hunts, with completion-only or fastest-finish rules.
 
 Phase 3 starts with an owner-only API playtest of published challenges and sequential progression. Player-facing scheduled play follows in Phase 4, and private photo evidence and live review follow in Phase 5. At kickoff, Gamemasters can see the roster and track progress, review incoming submissions and send decisions that reach players live.

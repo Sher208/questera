@@ -86,6 +86,14 @@ Optional challenges and composite completions each earn one point. Excluded rout
 
 `GET /api/v1/challenge-runs/:runId?challengeId=<UUID>` selects an available or pending challenge without changing shared state; unavailable IDs fall back to an authorized available challenge. Locked and excluded cards expose neither titles nor instructions. Completed cards expose titles and completion only. The selected composite's evidence list exposes completion indicators and authorized titles, with a generic label for locked evidence. The SSE endpoint accepts the same optional query; Next.js forwards it so non-default challenges refresh hints, feedback and cooldowns correctly. The host roster summarizes multiple open challenges instead of indexing by completed count. No new provider, dependency or persistence table is needed beyond the hints migration: snapshots and attempts already persist these rules and decisions.
 
+## Progressive web app
+
+Next.js serves `app/manifest.ts` at `/manifest.webmanifest`, with a stable origin-relative `/` application ID, `/my-hunts` start URL, standalone display and committed PNG icons. `PwaProvider` lives in the root layout so it retains the browser’s deferred installation event across client navigation. Account offers installation when the browser provides that event and otherwise explains browser-menu installation. Installation is optional and is initiated by the user; there are no push subscriptions.
+
+In production, the provider registers the root-scoped `/sw.js` with `updateViaCache: none`. The worker caches only `/offline.html`, a public document with inline styles and no application scripts, identity, clues or media. Same-origin GET document navigations go to the network first and use that fallback only when the network fetch throws. HTTP error responses pass through. Server Actions, API calls, RSC requests, SSE, photos and external provider requests bypass the worker. Nothing is queued for background replay. An already-open page still uses its existing submission errors and refresh behavior when connectivity drops.
+
+The worker’s cache is versioned and activation removes only older caches with its own prefix. Bump the cache version in `sw.js` when changing the reconnect document. Updates wait for existing controlled tabs to close; there is no forced activation or mid-hunt reload. The worker script uses no-store headers and a self-only script policy. The web server also sends nosniff, frame denial and strict-origin referrer headers. Development does not register a worker; verify with a production build on localhost or HTTPS. See [PWA verification](pwa.md).
+
 ## Portable deployment
 
 ```mermaid

@@ -1,5 +1,7 @@
 # Local development
 
+See [PWA setup and verification](pwa.md) for home-screen installation, offline navigation and production-build checks. The development server does not register a service worker.
+
 Use Node 24.11+, pnpm 12.23.0 and Docker Compose v2. Copy the examples as described below. The default database password and SeaweedFS credentials are for loopback development only. Use a URL-safe database password with the local container app profile.
 
 ```sh

@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { clerkConfigured } from '../../../auth-config';
 import { AccountSettings } from './account-settings';
+import { InstallApp } from './install-app';
 
 async function loadProfile(token: string) {
   try {
@@ -58,6 +59,7 @@ export default async function ProfilePage() {
           <Capabilities token={token} />
         </Suspense>
       </AccountSettings>
+      <InstallApp />
     </>
   );
 }
