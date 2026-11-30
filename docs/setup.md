@@ -1,5 +1,7 @@
 # WSL setup
 
+For Phase 9’s installable app and public reconnect page, see [PWA setup and verification](pwa.md). Use a production build to verify service worker behavior.
+
 Use Ubuntu on WSL 2, Git, Node.js 24 LTS (24.11 or later), pnpm 12.23.0, VS Code WSL integration, and a reachable Docker daemon with Compose v2. Keep the checkout on the Linux filesystem.
 
 From the repository root:

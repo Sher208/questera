@@ -1,5 +1,7 @@
 # Infrastructure security
 
+- The PWA service worker caches only the public reconnect document. Private pages, RSC responses, API calls, SSE and evidence bypass its cache. Submissions are never queued for background replay. The worker script is served with no-store and a self-only script policy; the web app sends nosniff, frame denial and strict-origin referrer headers. This hardening is not a completed production security review. See [PWA checks](pwa.md).
+
 - Keep secret files out of Git and the Docker build context. Use distinct credentials in staging and production. Rotate storage, database, Clerk and GHCR credentials separately.
 - Terminate public HTTPS at Cloudflare or the replacement ingress. Keep the Pi origin, Traefik dashboard, database and storage management private. Trust forwarding headers only from known proxies. Avoid logging bearer tokens, webhook bodies, private URLs and gameplay payloads.
 - The API verifies Clerk bearer JWTs with trusted keys, checks issuer and authorized party, and checks audience when configured. If using a fixed PEM, rotate it with the issuer. Clerk remains responsible for signup and sessions. Questera roles, game permissions and ownership are assigned by internal UUID.

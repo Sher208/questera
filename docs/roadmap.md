@@ -11,7 +11,7 @@
 | 6 | Maps, browser geolocation, GPS verification, Pixel 8 field testing |
 | 7 | Teams, live team progress, competition policies, per-session rankings and moderation |
 | 8 | Implemented: hints, retries, optional challenges, open exploration, dependencies, branching and composite evidence |
-| 9 | PWA, field testing, production deployment and monitoring |
+| 9 | In progress: PWA installation and reconnect support; field testing, production deployment and monitoring remain |
 | 10 | Comprehensive automated verification |
 | 11 | Native Android and AR |
 
@@ -31,7 +31,7 @@ Phase 7 adds team invitations, shared runs, Live progress and review, fastest-fi
 
 Phase 8 is implemented. Studio supports ordered hints, retry limits, optional challenges, sequential/open/dependency progression, route choices and composite evidence verification. ALL, ANY and N-of-M conditions operate on verified challenges and the selected route. NestJS commits evidence, route selection, composite completions and progress under the same run lock. Players choose among available challenges and may finish once required challenges are verified and no review is pending. Optional challenges earn points; unchosen branches do not. Existing photo evidence supplies multimedia inputs; inventory and audio/video inputs remain future extensions until an experience requires them. See [Phase 8 setup and verification](setup.md#phase-8-advanced-progression).
 
-Phase 9 is next: installable PWA support, field validation, performance and security review, deployment and monitoring. Earlier real-storage and Bengaluru field checks remain outstanding release work.
+Phase 9 is in progress. PWA installation uses a web manifest, regular and maskable icons, an Account install panel and a production service worker with a public reconnect page. Gameplay remains online and private responses never enter the worker cache. See [PWA setup and verification](pwa.md). Field validation, representative performance measurement, the broader security review, production deployment and monitoring remain outstanding. Earlier real-storage and Bengaluru field checks are still release requirements.
 
 ## Gamemaster workspace
 

@@ -977,6 +977,8 @@ Phase 8 implementation is complete. Local API/database and browser verification 
 - Deploy web, API, PostgreSQL and media storage.
 - Establish appropriate production monitoring.
 
+Phase 9 is in progress. Its first increment implements the installable manifest, home-screen icons, Account installation controls, public reconnect fallback and web response hardening. Gameplay remains connected, with no private offline cache or queued submissions. See [PWA verification and remaining release gates](pwa.md). Physical field checks, representative performance and broader security review, deployment and monitoring are not complete.
+
 ### Phase 10 — Automated testing
 
 Introduce comprehensive automated unit, integration and end-to-end tests.
