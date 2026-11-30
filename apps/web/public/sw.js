@@ -1,7 +1,7 @@
 /* Only this public reconnect document enters Cache Storage. Never cache
  * authenticated pages, RSC responses, API calls, SSE or private media. */
 const CACHE_PREFIX = 'questera-offline-';
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const OFFLINE_URL = '/offline.html';
 
 self.addEventListener('install', (event) => {

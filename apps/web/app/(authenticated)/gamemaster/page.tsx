@@ -1,6 +1,7 @@
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, Pencil, Radio, ClipboardCheck } from 'lucide-react';
 import Link from 'next/link';
 import { groupHostedSessions, HostedSessionList, loadHostedSessions, SessionMetrics } from '../hosted-sessions';
+import { WorkspaceAction } from '../workspace-ui';
 import { EmptyCard, PageHeading } from '../page-ui';
 
 export default async function GamemasterOverview() {
@@ -8,14 +9,19 @@ export default async function GamemasterOverview() {
 
   return (
     <>
-      <PageHeading title="Gamemaster" description="Prepare upcoming hunts and run your live sessions."
-        action={<Link className="button-secondary" href="/studio">Open Studio</Link>} />
+      <PageHeading title="Gamemaster overview" description="Create experiences, manage sessions and review player progress."
+        action={<Link className="button" href="/studio">Open Studio</Link>} />
       <div className="grid gap-4 sm:gap-5">
         <SessionMetrics metrics={[
           { label: 'In progress', value: active.length },
           { label: 'Upcoming', value: upcoming.length },
           { label: 'Open for review', value: reviewing.length },
         ]} />
+        <div className="workspace-actions">
+          <WorkspaceAction href="/studio" icon={Pencil} title="Create an experience" description="Write stories, build challenges and publish experiences." />
+          <WorkspaceAction href="/live" icon={Radio} title="Manage sessions" description="Prepare your sessions and follow the action live." />
+          {reviewing.length > 0 && <WorkspaceAction href={`/live/${reviewing[0].id}?view=review`} icon={ClipboardCheck} title="Review submissions" description={`${reviewing.length} sessions have an open review period.`} />}
+        </div>
         {active.length > 0 && <HostedSessionList title="In progress" sessions={active} />}
         {reviewing.length > 0 && <HostedSessionList title="Open for review" sessions={reviewing} />}
         {upcoming.length > 0 && <HostedSessionList title="Coming up" sessions={upcoming.slice(0, 3)} />}

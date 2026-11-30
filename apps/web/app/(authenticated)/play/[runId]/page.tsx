@@ -60,8 +60,8 @@ async function finish(runId: string) {
 function ChallengeNavigation({ progress, runId, selectedId }: { progress: Progress; runId: string; selectedId?: string }) {
   if (progress.cancelled || progress.completed) return null;
   return <section aria-label="Hunt challenges" className="mb-5 grid gap-3 rounded-card border border-line bg-surface p-4">
-    <h2 className="font-semibold">Your challenges</h2>
-    <p className="text-sm text-muted">{progress.verified} verified of {progress.total} authored challenges. Other routes stay hidden.</p>
+    <details className="challenge-navigation"><summary>Your challenges <span>{progress.verified} verified</span></summary>
+    <p className="my-3 text-sm text-muted">{progress.verified} of {progress.total} challenges verified. Other routes stay hidden.</p>
     <ul className="grid gap-2">
       {progress.challenges.map(item => <li key={item.id} className="flex items-center justify-between gap-3">
         {item.status === 'COMPLETED' ? <span className="text-sm">{item.title}</span> : <Link className="min-w-0 flex-1 wrap-break-word text-sm font-medium text-accent underline underline-offset-4"
@@ -69,6 +69,7 @@ function ChallengeNavigation({ progress, runId, selectedId }: { progress: Progre
         <span className="shrink-0 text-xs text-muted">{item.status === 'COMPLETED' ? 'Verified' : item.status === 'PENDING_REVIEW' ? 'In review' : item.optional ? 'Optional' : 'Required'}</span>
       </li>)}
     </ul>
+    </details>
     {progress.canFinish && !progress.closed && <form action={finish.bind(null, runId)} className="grid justify-items-start gap-2">
       <p className="text-sm text-muted">All required challenges are verified. Finish now or complete remaining optional challenges for more points. Finishing closes submissions for the whole team.</p>
       <SubmitButton className="button" pendingLabel="Finishing…">Finish hunt</SubmitButton>
@@ -107,7 +108,7 @@ export default async function PlayPage({ params, searchParams }: {
   const progress: Progress = await response.json();
   if (progress.cancelled) {
     return (
-      <div className="mx-auto max-w-2xl">
+      <div className="play-workspace mx-auto max-w-2xl">
         <BackLink href="/my-hunts">My Hunts</BackLink>
         <PageHeading title={progress.title} />
         <p className="hunt-feedback">This session was cancelled.</p>
@@ -116,7 +117,7 @@ export default async function PlayPage({ params, searchParams }: {
   }
   if (progress.completed) {
     return (
-      <div className="mx-auto max-w-2xl">
+      <div className="play-workspace mx-auto max-w-2xl">
         <LiveRefresh path={`challenge-runs/${runId}`} challengeId={challengeId} />
         <BackLink href="/my-hunts">My Hunts</BackLink>
         <PageHeading title={progress.title} />
@@ -133,7 +134,7 @@ export default async function PlayPage({ params, searchParams }: {
   }
 
   const { challenge, verified, total } = progress;
-  if (!challenge) return <div className="mx-auto max-w-2xl">
+  if (!challenge) return <div className="play-workspace mx-auto max-w-2xl">
     <LiveRefresh path={`challenge-runs/${runId}`} challengeId={challengeId} />
     <BackLink href="/my-hunts">My Hunts</BackLink>
     <PageHeading title={progress.title} />
@@ -141,7 +142,7 @@ export default async function PlayPage({ params, searchParams }: {
     <p className="hunt-feedback">{progress.closed ? 'The session has closed.' : 'No challenges are currently available.'}</p>
   </div>;
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="play-workspace mx-auto max-w-2xl">
       <LiveRefresh path={`challenge-runs/${runId}`} challengeId={challengeId} />
       <BackLink href="/my-hunts">My Hunts</BackLink>
       <PageHeading title={progress.title} />

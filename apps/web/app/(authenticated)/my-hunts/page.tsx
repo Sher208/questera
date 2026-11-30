@@ -106,7 +106,11 @@ export default async function MyHunts({ searchParams }: {
   const { unavailable, teamError } = await searchParams;
   return (
     <>
-      <PageHeading title="My Hunts" description="Manage your registrations and teams, and pick up where you left off." />
+      <PageHeading title="My Hunts" description="Manage your teams and continue your registered hunts."
+        action={<Link className="button-secondary" href="/explore">Find a hunt</Link>} />
+      <div className="player-summary" aria-label="Your hunt summary">
+        <ClipboardList aria-hidden="true" /><div><span className="eyebrow">MY HUNTS</span><p>{hunts.filter(hunt => hunt.status === 'ACTIVE' && !hunt.completed).length} in progress <span>· {hunts.filter(hunt => hunt.status === 'UPCOMING').length} upcoming · {hunts.filter(hunt => hunt.completed).length} completed</span></p></div>
+      </div>
       {unavailable && <p role="alert" className="hunt-feedback mb-4">This hunt is unavailable. Check the start and end times.</p>}
       {requests.length > 0 && (
         <div className="mb-4">
@@ -136,7 +140,10 @@ export default async function MyHunts({ searchParams }: {
         </section>
       )}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] items-start gap-4">
-        {hunts.map((hunt) => {
+        {hunts.toSorted((a, b) => {
+          const priority = (hunt: Hunt) => hunt.status === 'ACTIVE' && !hunt.completed ? 0 : hunt.status === 'UPCOMING' ? 1 : 2;
+          return priority(a) - priority(b);
+        }).map((hunt) => {
           const cancelled = hunt.status === 'CANCELLED';
           const closed = hunt.status === 'CLOSED';
           const available = hunt.status === 'ACTIVE';

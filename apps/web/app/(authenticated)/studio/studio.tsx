@@ -6,8 +6,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, useTransition, type Ref, type SetStateAction } from 'react';
 import type { saveStudio } from './actions';
 import { Compass, Pencil, Share2 } from 'lucide-react';
-import { PageHeading, StatusBadge } from '../page-ui';
-import { TravelFeature } from '../../travel-feature';
+import { EmptyCard, PageHeading, StatusBadge } from '../page-ui';
 import { ChallengeEditor } from './challenge-editor';
 
 const steps = ['Basics', 'Location', 'Story', 'Challenges', 'Play details', 'Preview'];
@@ -228,7 +227,7 @@ function ExperienceLibrary({ cities, list, shareableSessions, open, headingRef }
 
   return (
     <div className="studio">
-      <PageHeading title="Studio" headingRef={headingRef} description="Create experiences and schedule hunts."
+      <PageHeading title="Studio" headingRef={headingRef} description="Turn your ideas into experiences. Publish when ready, then schedule a session."
         action={list.length > 0 && create('button')} />
       {!cities.length && <p className="hunt-feedback mt-4" role="status">Studio requires an enabled city before you can start a draft.</p>}
       {list.length ? (
@@ -273,10 +272,9 @@ function ExperienceLibrary({ cities, list, shareableSessions, open, headingRef }
           })}
         </ul>
       ) : (
-        <TravelFeature title="Create your first experience">
-          <p>Build a real-world adventure around the places, stories and challenges you want people to discover.</p>
-          {create('button-on-dark')}
-        </TravelFeature>
+        <EmptyCard icon={Compass} title="Create your first experience" action={create('button')}>
+          Add a story and challenges, then publish and schedule a session.
+        </EmptyCard>
       )}
     </div>
   );

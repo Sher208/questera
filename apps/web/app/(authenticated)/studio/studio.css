@@ -199,3 +199,21 @@
   .studio-steps ol { grid-template-columns: 1fr; }
   .studio-steps button { padding-inline: .75rem; text-align: left; }
 }
+
+/* Studio consumes the same surface, spacing and role tokens as the app shell. */
+.studio-library { gap: 1.25rem; }
+.studio-card-cover {
+  aspect-ratio: 2;
+  background: var(--color-surface);
+}
+.studio-cover-placeholder { color: var(--color-accent-pressed); }
+.studio-cover-placeholder svg { width: 3.5rem; height: 3.5rem; stroke-width: 1.25; }
+.studio-card-body { gap: .65rem; padding: 1.25rem; }
+.studio-card-actions { padding: .875rem 1.25rem; background: var(--color-canvas); }
+.studio-card-title { font-size: 1.25rem; }
+.studio-steps ol { gap: .375rem; padding: .5rem; }
+.studio-steps button { min-height: 3rem; }
+.studio-steps button[aria-current="step"] { box-shadow: inset 3px 0 var(--color-accent); }
+.studio-challenge { background: var(--color-canvas); }
+.studio-editor-footer { position: sticky; bottom: calc(4.5rem + env(safe-area-inset-bottom)); z-index: 2; }
+@media (min-width: 48rem) { .studio-editor-footer { bottom: 0; } }
