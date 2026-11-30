@@ -28,6 +28,7 @@ model User {
   identities UserIdentity[]
   attempts ChallengeAttempt[] @relation("AttemptSubmitter")
   moderation SessionModeration[]
+  hintReveals ChallengeHintReveal[]
 }
 
 model UserIdentity {
@@ -94,6 +95,7 @@ model ChallengeRun {
   version       ExperienceVersion  @relation(fields: [experienceId, versionNumber], references: [experienceId, number])
   player        User?              @relation(fields: [playerId], references: [id], onDelete: Restrict)
   attempts      ChallengeAttempt[]
+  hintReveals   ChallengeHintReveal[]
 
   registration  SessionRegistration? @relation(fields: [sessionId, playerId], references: [sessionId, playerId], onDelete: Restrict)
   team          SessionTeam?         @relation(fields: [sessionId, teamId], references: [sessionId, id], onDelete: Restrict)
@@ -106,6 +108,18 @@ enum ChallengeAttemptStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+model ChallengeHintReveal {
+  runId        String @db.Uuid
+  challengeId  String @db.Uuid
+  hintIndex    Int
+  revealedById String @db.Uuid
+  createdAt    DateTime @default(now())
+  run          ChallengeRun @relation(fields: [runId], references: [id], onDelete: Restrict)
+  revealedBy   User @relation(fields: [revealedById], references: [id], onDelete: Restrict)
+
+  @@id([runId, challengeId, hintIndex])
 }
 
 enum LocationResult {

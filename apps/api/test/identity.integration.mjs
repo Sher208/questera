@@ -102,7 +102,7 @@ test('private photo endpoints check Questera ownership before storage access', a
     });
     await db.challengeRun.create({ data: { id: runId, experienceId, versionNumber: 1, playerId: ownerId } });
     await db.challengeAttempt.create({
-      data: { runId, id: attemptId, challengeId, status: 'PENDING',
+      data: { runId, id: attemptId, challengeId, status: 'PENDING', submittedById: ownerId,
         photo: { create: { objectKey, byteSize: photoData.length, digest: 'fixture' } } },
     });
 

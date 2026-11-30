@@ -13,7 +13,7 @@ import { ChallengeEditor } from './challenge-editor';
 const steps = ['Basics', 'Location', 'Story', 'Challenges', 'Play details', 'Preview'];
 const blank = (cityId: string): ExperienceDraft => ({
   cityId, title: '', description: '', coverUrl: '', category: '', neighborhood: '', meetingPoint: '',
-  accessibility: '', safety: '', durationMinutes: 0, introduction: '', instructions: '', challenges: [],
+  accessibility: '', safety: '', durationMinutes: 0, introduction: '', instructions: '', progression: 'SEQUENTIAL', challenges: [],
 });
 
 export function Studio({ cities, experiences, shareableSessions, save, mapsKey }: StudioResponse & { save: typeof saveStudio; mapsKey?: string }) {
@@ -80,7 +80,7 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
     });
   }
 
-  function field(name: keyof Omit<ExperienceDraft, 'cityId' | 'durationMinutes' | 'challenges'>, label: string, maxLength: number, multiline = false) {
+  function field(name: keyof Omit<ExperienceDraft, 'cityId' | 'durationMinutes' | 'challenges' | 'progression'>, label: string, maxLength: number, multiline = false) {
     if (!draft) return null;
     const props = {
       value: draft[name], maxLength,
@@ -159,8 +159,20 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
               </>}
               {step === 2 && field('introduction', 'Story introduction', 4000, true)}
               {step === 3 && <>
+                <label>Progression
+                  <select className="form-field" value={draft.progression} onChange={event => {
+                    const progression = event.target.value as ExperienceDraft['progression'];
+                    setDraft({ ...draft, progression, challenges: draft.challenges.map(item => ({ ...item,
+                      unlock: progression === 'DEPENDENCY' ? item.unlock : { challengeIds: [], mode: 'ALL', count: 1 } })) });
+                  }}>
+                    <option value="SEQUENTIAL">Sequential required challenges</option>
+                    <option value="OPEN">Open exploration</option>
+                    <option value="DEPENDENCY">Dependency unlocking</option>
+                  </select>
+                </label>
+                <p className="text-sm text-muted">Sequential follows the required challenge order. Open exploration makes all applicable challenges available. Dependencies unlock challenges after verified evidence. Branch rules apply in every mode.</p>
                 {draft.challenges.map((item, index) => (
-                  <ChallengeEditor key={item.id} {...{ item, index, mapsKey }} count={draft.challenges.length}
+                  <ChallengeEditor key={item.id} {...{ item, index, mapsKey }} count={draft.challenges.length} earlier={draft.challenges.slice(0, index)} progression={draft.progression}
                     change={(updated) => changeChallenge(item.id, updated)}
                     move={(offset) => moveChallenge(index, offset)}
                     remove={() => setDraft({ ...draft, challenges: draft.challenges.filter(({ id }) => id !== item.id) })} />
@@ -169,6 +181,7 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
                   ...draft, challenges: [...draft.challenges, {
                     id: crypto.randomUUID(), title: '', instructions: '', type: 'STORY', mode: 'ON_SUBMISSION',
                     criteria: '', answer: '', options: [], tolerance: 0,
+                    hints: [], optional: false, branch: null, unlock: { challengeIds: [], mode: 'ALL', count: 1 }, verification: { challengeIds: [], mode: 'ALL', count: 1 }, rules: { maxAttempts: null, retryDelaySeconds: 0 },
                   }],
                 })}>Add challenge</button>
               </>}
@@ -283,10 +296,15 @@ function Preview({ draft, city }: { draft: ExperienceDraft; city?: string }) {
           <div key={label}><dt className="font-semibold">{label}</dt><dd className="whitespace-pre-wrap">{value}</dd></div>
         ))}
       </dl>
+      <p className="text-sm text-muted">Progression: {preview.progression.toLowerCase()}</p>
       <ol className="grid gap-3">
         {preview.challenges.map((item, index) => (
           <li key={item.id} className="studio-preview-challenge">
             <h4 className="font-semibold">{index + 1}. {item.title || 'Untitled challenge'}</h4>
+            <p className="text-sm text-muted">{item.optional ? 'Optional · ' : 'Required · '}{item.hintCount} hints available{!['STORY', 'CHOICE', 'COMPOSITE'].includes(item.type) && ` · ${item.rules.maxAttempts ?? 'Unlimited'} attempts · ${item.rules.retryDelaySeconds}s between unsuccessful attempts`}</p>
+            {item.branch && <p className="text-sm text-muted">Route: {preview.challenges.find(candidate => candidate.id === item.branch?.challengeId)?.title} → {item.branch.option}</p>}
+            {item.unlock.challengeIds.length > 0 && <p className="text-sm text-muted">Unlock: {item.unlock.mode} · {item.unlock.challengeIds.map(id => preview.challenges.find(candidate => candidate.id === id)?.title).join(', ')}</p>}
+            {item.type === 'COMPOSITE' && <p className="text-sm text-muted">Verified evidence: {item.verification.mode}{item.verification.mode === 'N_OF_M' ? ` (${item.verification.count})` : ''} · {item.verification.challengeIds.map(id => preview.challenges.find(candidate => candidate.id === id)?.title).join(', ')}</p>}
             {item.type === 'GPS' && <p className="text-sm text-muted">Players use their current location to verify this checkpoint.</p>}
             <p className="whitespace-pre-wrap">{item.instructions}</p>
             {item.options.length > 0 && <ul className="list-disc pl-5">{item.options.map((option, i) => <li key={i}>{option}</li>)}</ul>}

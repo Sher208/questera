@@ -18,15 +18,26 @@ const challengeTypes = {
   MULTIPLE_CHOICE: 'Multiple choice',
   PHOTO: 'Photo evidence',
   GPS: 'GPS checkpoint',
+  CHOICE: 'Route choice',
+  COMPOSITE: 'Composite evidence',
 };
 
-type Progress = { title: string; total: number } & (
+type Progress = { title: string; total: number; verified: number; canFinish: boolean; challenges: { id: string; title: string; optional: boolean; status: string }[] } & (
   { cancelled: true } |
   { cancelled: false; completed: true } |
-  { cancelled: false; completed: false; position: number; closed: boolean; reviewExpired: boolean;
+  { cancelled: false; completed: false; closed: boolean; reviewExpired: boolean;
     pendingAttemptId: string | null; rejectionFeedback: string | null; rejectedAttemptId: string | null;
-    challenge: { id: string; title: string; instructions: string; type: keyof typeof challengeTypes; options: string[] } }
+    attempts: { used: number; remaining: number | null; exhausted: boolean; retryAt: string | null; retryBlocked: boolean };
+    hints: { total: number; revealed: string[] };
+    challenge: { id: string; title: string; instructions: string; type: keyof typeof challengeTypes; options: string[]; optional: boolean;
+      evidence: { id: string; title: string; completed: boolean }[]; evidenceMode: string; evidenceCount: number } | null }
 );
+
+async function revealHint(runId: string, challengeId: string, index: number) {
+  'use server';
+  const response = await gameRequest(`challenge-runs/${encodeURIComponent(runId)}/hints`, { challengeId, index });
+  redirect(`/play/${runId}?challengeId=${challengeId}${response.ok ? '' : '&feedback=hint-unavailable'}`);
+}
 
 async function submit(runId: string, id: string, challengeId: string, form: FormData) {
   'use server';
@@ -35,9 +46,34 @@ async function submit(runId: string, id: string, challengeId: string, form: Form
   const response = await gameRequest(`challenge-runs/${encodeURIComponent(runId)}/attempts`, {
     id, challengeId, ...(typeof answer === 'string' && { answer }),
   });
-  if (!response.ok) redirect(`${path}?feedback=unavailable`);
+  if (!response.ok) redirect(`${path}?challengeId=${challengeId}&feedback=unavailable`);
   const { status }: { status: string } = await response.json();
-  redirect(status === 'REJECTED' ? `${path}?feedback=retry` : path);
+  redirect(status === 'REJECTED' ? `${path}?challengeId=${challengeId}&feedback=retry` : path);
+}
+
+async function finish(runId: string) {
+  'use server';
+  const response = await gameRequest(`challenge-runs/${encodeURIComponent(runId)}/finish`, {});
+  redirect(`/play/${runId}${response.ok ? '' : '?feedback=unavailable'}`);
+}
+
+function ChallengeNavigation({ progress, runId, selectedId }: { progress: Progress; runId: string; selectedId?: string }) {
+  if (progress.cancelled || progress.completed) return null;
+  return <section aria-label="Hunt challenges" className="mb-5 grid gap-3 rounded-card border border-line bg-surface p-4">
+    <h2 className="font-semibold">Your challenges</h2>
+    <p className="text-sm text-muted">{progress.verified} verified of {progress.total} authored challenges. Other routes stay hidden.</p>
+    <ul className="grid gap-2">
+      {progress.challenges.map(item => <li key={item.id} className="flex items-center justify-between gap-3">
+        {item.status === 'COMPLETED' ? <span className="text-sm">{item.title}</span> : <Link className="min-w-0 flex-1 wrap-break-word text-sm font-medium text-accent underline underline-offset-4"
+          aria-current={selectedId === item.id ? 'step' : undefined} href={`/play/${runId}?challengeId=${item.id}`}>{item.title}</Link>}
+        <span className="shrink-0 text-xs text-muted">{item.status === 'COMPLETED' ? 'Verified' : item.status === 'PENDING_REVIEW' ? 'In review' : item.optional ? 'Optional' : 'Required'}</span>
+      </li>)}
+    </ul>
+    {progress.canFinish && !progress.closed && <form action={finish.bind(null, runId)} className="grid justify-items-start gap-2">
+      <p className="text-sm text-muted">All required challenges are verified. Finish now or complete remaining optional challenges for more points. Finishing closes submissions for the whole team.</p>
+      <SubmitButton className="button" pendingLabel="Finishing…">Finish hunt</SubmitButton>
+    </form>}
+  </section>;
 }
 
 async function submitLocation(runId: string, submission: LocationSubmission): Promise<LocationResponse> {
@@ -61,14 +97,14 @@ async function submitLocation(runId: string, submission: LocationSubmission): Pr
 
 export default async function PlayPage({ params, searchParams }: {
   params: Promise<{ runId: string }>;
-  searchParams: Promise<{ feedback?: string }>;
+  searchParams: Promise<{ feedback?: string; challengeId?: string }>;
 }) {
   const { runId } = await params;
-  const response = await gameRequest(`challenge-runs/${encodeURIComponent(runId)}`);
+  const { feedback, challengeId } = await searchParams;
+  const response = await gameRequest(`challenge-runs/${encodeURIComponent(runId)}${challengeId ? `?challengeId=${encodeURIComponent(challengeId)}` : ''}`);
   if (response.status === 400 || response.status === 404) notFound();
   if (!response.ok) throw new Error('Unable to load this hunt.');
   const progress: Progress = await response.json();
-  const { feedback } = await searchParams;
   if (progress.cancelled) {
     return (
       <div className="mx-auto max-w-2xl">
@@ -81,14 +117,14 @@ export default async function PlayPage({ params, searchParams }: {
   if (progress.completed) {
     return (
       <div className="mx-auto max-w-2xl">
-        <LiveRefresh path={`challenge-runs/${runId}`} />
+        <LiveRefresh path={`challenge-runs/${runId}`} challengeId={challengeId} />
         <BackLink href="/my-hunts">My Hunts</BackLink>
         <PageHeading title={progress.title} />
         <div className="overflow-hidden rounded-card border border-line bg-surface">
           <section className="grid justify-items-center gap-3 px-5 py-10 text-center sm:py-14">
             <span className="empty-icon"><Check aria-hidden="true" /></span>
             <h2 className="text-3xl font-semibold tracking-tight">Hunt complete</h2>
-            <p className="text-muted">{progress.total} of {progress.total} challenges completed.</p>
+            <p className="text-muted">{progress.verified} challenges verified. Your chosen route is complete.</p>
             <Link className="button mt-3" href="/my-hunts">View My Hunts</Link>
           </section>
         </div>
@@ -96,33 +132,61 @@ export default async function PlayPage({ params, searchParams }: {
     );
   }
 
-  const { challenge, position, total } = progress;
+  const { challenge, verified, total } = progress;
+  if (!challenge) return <div className="mx-auto max-w-2xl">
+    <LiveRefresh path={`challenge-runs/${runId}`} challengeId={challengeId} />
+    <BackLink href="/my-hunts">My Hunts</BackLink>
+    <PageHeading title={progress.title} />
+    <ChallengeNavigation {...{ progress, runId }} />
+    <p className="hunt-feedback">{progress.closed ? 'The session has closed.' : 'No challenges are currently available.'}</p>
+  </div>;
   return (
     <div className="mx-auto max-w-2xl">
-      <LiveRefresh path={`challenge-runs/${runId}`} />
+      <LiveRefresh path={`challenge-runs/${runId}`} challengeId={challengeId} />
       <BackLink href="/my-hunts">My Hunts</BackLink>
       <PageHeading title={progress.title} />
 
       <div className="mb-4 rounded-card border border-line bg-surface px-4 py-3 sm:mb-5 sm:px-6 sm:py-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
-          <span className="font-semibold">Challenge {position + 1} of {total}</span>
-          <StatusBadge tone="accent">{position} completed</StatusBadge>
+          <span className="font-semibold">{challenge.optional ? 'Optional challenge' : 'Required challenge'}</span>
+          <StatusBadge tone="accent">{verified} verified</StatusBadge>
         </div>
         <progress aria-label="Challenges completed"
           className="hunt-progress"
-          value={position} max={total} />
+          value={verified} max={total} />
       </div>
 
+      <ChallengeNavigation {...{ progress, runId }} selectedId={challenge.id} />
       <SectionPanel title={challenge.title}>
         <div className="section-body grid gap-5 sm:py-6">
           <div className="grid gap-3">
             <StatusBadge>{challengeTypes[challenge.type]}</StatusBadge>
+            {challenge.type === 'CHOICE' && <p className="text-sm text-muted">Your choice permanently selects this route for the whole team.</p>}
+            {challenge.type === 'COMPOSITE' && <div className="grid gap-2">
+              <p className="text-sm font-medium">Evidence condition: {challenge.evidenceMode}{challenge.evidenceMode === 'N_OF_M' ? ` (${challenge.evidenceCount}, capped to the selected route)` : ''}</p>
+              <ul className="grid gap-1 wrap-break-word text-sm">{challenge.evidence.map(item => <li key={item.id}>{item.completed ? '✓' : '○'} {item.title}</li>)}</ul>
+            </div>}
             <p className="wrap-break-word whitespace-pre-wrap leading-relaxed">{challenge.instructions}</p>
           </div>
           {feedback === 'retry' && challenge.type !== 'GPS' && <p role="status" className="hunt-feedback">Try another answer.</p>}
           {feedback === 'unavailable' && (
             <p role="alert" className="hunt-feedback">The submission could not be accepted. Check the session status and try again.</p>
           )}
+          {feedback === 'hint-unavailable' && <p role="alert" className="hunt-feedback">The hint could not be revealed. Check the session status and try again.</p>}
+          {progress.hints.total > 0 && <section aria-label="Challenge hints" className="grid gap-3 rounded-xl border border-line p-4">
+            <h3 className="font-semibold">Hints</h3>
+            {progress.hints.revealed.map((hint, index) => <div key={index} className="grid gap-1">
+              <p className="text-sm font-medium text-muted">Hint {index + 1}</p>
+              <p className="wrap-break-word whitespace-pre-wrap">{hint}</p>
+            </div>)}
+            {progress.hints.revealed.length < progress.hints.total && !progress.closed && !progress.attempts.exhausted && <form
+              action={revealHint.bind(null, runId, challenge.id, progress.hints.revealed.length)}>
+              <SubmitButton className="button-secondary" pendingLabel="Revealing…">Reveal hint {progress.hints.revealed.length + 1} of {progress.hints.total}</SubmitButton>
+            </form>}
+          </section>}
+          {!['STORY', 'CHOICE', 'COMPOSITE'].includes(challenge.type) && <p className="text-sm text-muted">
+            {progress.attempts.remaining === null ? `${progress.attempts.used} attempts used · Unlimited attempts` : `${progress.attempts.remaining} attempts remaining`}
+          </p>}
           {progress.rejectionFeedback && (
             <div role="status" className="hunt-feedback">
               <p className="font-semibold">Gamemaster feedback</p>
@@ -135,13 +199,21 @@ export default async function PlayPage({ params, searchParams }: {
               <RefreshButton />
             </div>
           ) : progress.closed ? <p className="hunt-feedback">{progress.reviewExpired ? 'The review period ended before this submission was decided.' : 'The session has closed.'}</p> :
+            progress.attempts.exhausted ? <p role="status" className="hunt-feedback">No attempts remain for this challenge. Your progress is saved.</p> :
+            progress.attempts.retryBlocked && progress.attempts.retryAt ? <div className="grid justify-items-start gap-3">
+              <p role="status" className="hunt-feedback">You can try again after <time dateTime={progress.attempts.retryAt}>
+                {new Date(progress.attempts.retryAt).toLocaleTimeString('en-GB', { timeZone: 'UTC' })} UTC
+              </time>.</p>
+              <RefreshButton />
+            </div> :
+            challenge.type === 'COMPOSITE' ? <p role="status" className="hunt-feedback">This challenge verifies automatically when the evidence condition above is met.</p> :
             challenge.type === 'PHOTO' ? (
               <PhotoForm key={`${challenge.id}/${progress.rejectedAttemptId ?? ''}`} path={`challenge-runs/${runId}/photos/${challenge.id}`} />
             ) : challenge.type === 'GPS' ? (
               <LocationForm key={challenge.id} challengeId={challenge.id} submit={submitLocation.bind(null, runId)} />
             ) : (
               <form className="grid gap-4" action={submit.bind(null, runId, randomUUID(), challenge.id)}>
-                {challenge.type === 'MULTIPLE_CHOICE' ? (
+                {challenge.type === 'MULTIPLE_CHOICE' || challenge.type === 'CHOICE' ? (
                   <fieldset className="grid min-w-0 gap-2">
                     <legend className="mb-2 text-sm font-medium">Choose an answer</legend>
                     {challenge.options.map(option => (
@@ -158,7 +230,7 @@ export default async function PlayPage({ params, searchParams }: {
                   </label>
                 )}
                 <SubmitButton pendingLabel="Submitting…" className="button sm:justify-self-start">
-                  {challenge.type === 'STORY' ? 'Continue' : 'Submit answer'}
+                  {challenge.type === 'STORY' ? 'Continue' : challenge.type === 'CHOICE' ? 'Choose route' : 'Submit answer'}
                 </SubmitButton>
               </form>
             )}

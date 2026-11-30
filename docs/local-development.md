@@ -41,6 +41,20 @@ Run `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `node --test apps/api/test/
 
 ## Responsive web smoke check
 
+### Watch an agent's remote browser over SSH
+
+When the agent starts a dedicated test browser with its debugging port bound to `127.0.0.1:9222` on the development server, run this in a terminal on your own computer, using your normal SSH destination:
+
+```sh
+ssh -N -L 9222:127.0.0.1:9222 your-user@your-server
+```
+
+Keep the tunnel open. In local Chrome, open `chrome://inspect/#devices`, enable **Discover network targets**, select **Configure**, and add `localhost:9222`. Select **inspect** beside a Questera tab, then enable **Toggle screencast** in DevTools to see the page live. Separate test-account contexts appear as separate Questera targets. A normal visit to port 9222 can look blank; `http://localhost:9222/json/version` should return debugger information when the tunnel works. The debugging connection uses the dedicated test profile and stays on loopback.
+
+To open the app independently in your own browser, forward port 3000 with `ssh -N -L 3000:127.0.0.1:3000 your-user@your-server` and visit `http://localhost:3000`. That creates a separate browser session from the agent's.
+
+### Checklist
+
 Use Chrome's responsive mode at 320, 390, and 1440 CSS pixels. Sign in with a development account that has a public hunt registration and a published experience.
 
 1. Open Explore and confirm **Public hunts** is directly below the page header. Check that **Join with a hunt key** fits in the header at desktop and phone widths. Open it, submit a malformed key, and confirm the input is marked invalid with feedback. Return to Explore and check the hunt cards for meeting point, date, seats, and registration status. Use **View in My Hunts** on a registered hunt and confirm it links to the matching card.
@@ -50,3 +64,11 @@ Use Chrome's responsive mode at 320, 390, and 1440 CSS pixels. Sign in with a de
 5. Open an upcoming session and verify Setup shows the published meeting point, seat count, dates and sharing controls. Schedule a disposable fastest-finish hunt with a manual text challenge. Register as a player, start after kickoff, and submit an answer. In the Gamemaster session, reject it with feedback. Resubmit as the player, approve it, and check the automatic refresh, Roster and Activity. After the review deadline, reopen the session and verify Results shows final standings.
 
 Run `pnpm lint`, `pnpm typecheck`, and `pnpm build`. In a development environment that prevents Turbopack from binding its build worker to a local port, verify the builds with `pnpm --filter @questera/api build` and `pnpm --filter @questera/web build --webpack` after workspace preparation.
+
+## Phase 8 progression smoke check
+
+Follow [advanced progression verification](setup.md#phase-8-advanced-progression) for sequential optional cards, open exploration, ALL/ANY/N-of-M dependencies, shared route choices, nested branch exclusion, automatic composite evidence and closing-time review. Use a disposable migrated PostgreSQL/PostGIS database for races and direct HTTP checks; do not bypass authentication in the application. A temporary fixture API may substitute local identities and image storage for isolated checks, but that does not verify Clerk or the real storage provider.
+
+Verify both the default card and a selected `?challengeId=<UUID>` in Play. The corresponding SSE query must track that selection. Completed counts are verified challenge counts; completion itself comes from `completedAt`, so a branched run can finish with fewer verified cards than the authored total. No automated test suite is added during this milestone.
+
+The 30 November 2026 completion pass used the actual standalone production web output and a signed-in Clerk development account for Studio and Play, plus 104 isolated HTTP/database checks. Existing infrastructure and identity/private-photo checks passed; the latter's fixture now supplies the submission author required by the schema. See the setup walkthrough for the verified routes, provider substitutions and remaining field/storage checks.

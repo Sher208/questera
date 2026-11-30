@@ -30,7 +30,9 @@ async function forward(request: Request, { params }: { params: Promise<{ operati
     options.body = request.body;
     options.duplex = 'half';
   }
-  const upstream = await fetch(apiUrl(path), options);
+  const challengeId = new URL(request.url).searchParams.get('challengeId');
+  const query = path.endsWith('/events') && challengeId ? `?challengeId=${encodeURIComponent(challengeId)}` : '';
+  const upstream = await fetch(apiUrl(path + query), options);
   return new Response(upstream.body, {
     status: upstream.status,
     headers: {

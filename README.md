@@ -1,6 +1,6 @@
 # Questera
 
-Questera is a no-code platform for creating and playing real-world adventures. The app supports Clerk sign-in and a Gamemaster Studio for drafting, previewing and publishing versioned experiences. The development health page is at `/status`.
+Questera is a no-code platform for creating and playing real-world adventures. Gamemasters draft and publish experiences in Studio, then host scheduled solo or team hunts with live review, GPS checkpoints, hints, retry policies, optional challenges, branching routes and composite evidence. The app uses Clerk sign-in. The development health page is at `/status`.
 
 | Directory | Purpose |
 | --- | --- |

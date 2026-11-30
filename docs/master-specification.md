@@ -457,6 +457,11 @@ The player acknowledges the content and continues.
 
 Story cards do not require photographic or location evidence.
 
+### Phase 8 challenge extensions
+
+- Route choice (`CHOICE`): 2–8 authored options; the first accepted choice selects one route permanently for the run. No correct answer is configured.
+- Composite evidence (`COMPOSITE`): automatic ALL, ANY or N-of-M verification across earlier individually verified challenge cards, including mixed photo and GPS evidence. Verification cascades transactionally with the evidence approval and requires no extra input.
+
 ### Future challenge types
 
 Design extension points for, but do not implement prematurely:
@@ -510,7 +515,7 @@ Support the following verification modes initially.
 - AR anchor discovery verification.
 - AI-assisted image and text verification.
 - Hybrid AI verification with manual fallback.
-- Composite verification conditions.
+- Composite verification conditions are implemented in Phase 8 through verified evidence cards.
 
 Validate compatibility between input types and verification modes during configuration and publication.
 
@@ -546,7 +551,7 @@ Private verification configuration must be separated from player-visible informa
 
 ## 14. Progression engine
 
-Initially implement sequential progression.
+Sequential progression is implemented. Phase 8 also supports open exploration, optional cards, dependency unlocking and branching route choices. See [architecture](architecture.md#phase-8-advanced-progression) for the exact implemented policy.
 
 Example:
 
@@ -585,16 +590,11 @@ All progression must be server-authoritative, transactional and idempotent.
 
 Repeated requests or concurrent approvals must not unlock challenges multiple times or award duplicate points.
 
+Phase 8 implements open exploration, optional challenges, dependency-based unlocking, branching storylines, parallel available challenges and composite ALL, ANY and N_OF_M conditions. Conditions reference earlier cards; publication checks every possible route (at most 256). Players can finish once required cards are verified and no review is pending, leaving optional cards unfinished. Completed and excluded cards never accept a new submission.
+
 Future progression capabilities:
 
-- Open exploration.
-- Optional challenges.
-- Dependency-based unlocking.
-- Branching storylines.
-- Conditional progression.
-- Parallel challenges.
-- Composite completion.
-- ALL, ANY and N_OF_M conditions.
+- General outcome conditions beyond route choices.
 - Inventory-based requirements.
 - Multiple endings.
 
@@ -957,13 +957,15 @@ Acceptance criteria:
 
 ### Phase 8 — Advanced challenge engine
 
-- Implement configurable hints.
-- Implement retry policies.
-- Implement optional challenges.
-- Implement composite verification.
-- Implement dependency-based progression.
-- Implement branching storylines.
-- Introduce multimedia and inventory where justified.
+- Configurable hints: implemented as up to five ordered reveals shared by the run, without scoring penalties.
+- Retry policies: implemented as per-challenge attempt limits and waits after unsuccessful attempts, enforced by the backend.
+- Optional challenges and open exploration: implemented with an available-challenge picker and explicit early finish after required work.
+- Composite verification: implemented as automatic ALL/ANY/N-of-M checks over earlier verified evidence, cascading within the evidence transaction.
+- Dependency-based progression: implemented with earlier-card conditions and publication reachability validation.
+- Branching storylines: implemented with shared permanent route choices, nested branch exclusion and route-aware merges.
+- Multimedia uses existing private photo evidence in composites. Inventory and new audio/video inputs remain future extensions until a concrete authored experience requires them.
+
+Phase 8 implementation is complete. Local API/database and browser verification procedures are recorded in [setup](setup.md#phase-8-advanced-progression).
 
 ### Phase 9 — Web release and PWA
 

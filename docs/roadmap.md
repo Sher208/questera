@@ -10,7 +10,7 @@
 | 5 | Private photo uploads, SSE for live review and player status, first real-world playable experience |
 | 6 | Maps, browser geolocation, GPS verification, Pixel 8 field testing |
 | 7 | Teams, live team progress, competition policies, per-session rankings and moderation |
-| 8 | Advanced progression, hints, retries, optionality and branching |
+| 8 | Implemented: hints, retries, optional challenges, open exploration, dependencies, branching and composite evidence |
 | 9 | PWA, field testing, production deployment and monitoring |
 | 10 | Comprehensive automated verification |
 | 11 | Native Android and AR |
@@ -19,7 +19,7 @@ Phases 0–2 are implemented. Studio supports Bengaluru drafts, ordered challeng
 
 See the [master specification](master-specification.md) for acceptance criteria and feature requirements.
 
-Phase 3 is in progress. The owner-only playtest API supports story acknowledgements, text and numeric answers, multiple choice, manual decisions and transactional progression. Photo submissions use the Phase 5 media workflow.
+Phase 3 is implemented. The owner-only playtest API supports story acknowledgements, text and numeric answers, multiple choice, manual decisions and transactional progression. Photo submissions use the Phase 5 media workflow.
 
 Phase 4 includes the scheduling API, public discovery and registration in Explore, and the My Hunts and Play flows for registered players. Hosts can schedule from Studio as of Phase 7.
 
@@ -28,6 +28,10 @@ Phase 5 adds private S3 photo evidence, a host-only Live dashboard, manual decis
 Phase 6 adds GPS checkpoints to Studio and scheduled solo play. Checkpoints can coexist with other challenge types and use the same published snapshots and progression. Live Google Maps verification and the Pixel 8 field walkthrough in Bengaluru remain pending. See [setup and field verification](setup.md#phase-6-gps-checkpoints).
 
 Phase 7 adds team invitations, shared runs, Live progress and review, fastest-finish standings, and administrator moderation. Captains can share a team code or send in-app requests when creating a team or adding teammates. Invitees respond in My Hunts. In Studio, hosts schedule and share sessions directly from the published experience card. They choose solo or team play, completion only or fastest finish, and a review period. See [Phase 7 setup and verification](setup.md#phase-7-teams-and-competition).
+
+Phase 8 is implemented. Studio supports ordered hints, retry limits, optional challenges, sequential/open/dependency progression, route choices and composite evidence verification. ALL, ANY and N-of-M conditions operate on verified challenges and the selected route. NestJS commits evidence, route selection, composite completions and progress under the same run lock. Players choose among available challenges and may finish once required challenges are verified and no review is pending. Optional challenges earn points; unchosen branches do not. Existing photo evidence supplies multimedia inputs; inventory and audio/video inputs remain future extensions until an experience requires them. See [Phase 8 setup and verification](setup.md#phase-8-advanced-progression).
+
+Phase 9 is next: installable PWA support, field validation, performance and security review, deployment and monitoring. Earlier real-storage and Bengaluru field checks remain outstanding release work.
 
 ## Gamemaster workspace
 

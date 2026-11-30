@@ -2,7 +2,7 @@ import type { IncomingMessage } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException, Body, ConflictException, Controller, Get, Header, Headers,
-  HttpException, HttpStatus, InternalServerErrorException, NotFoundException, Param, ParseUUIDPipe, Post, Req, Sse, StreamableFile,
+  HttpException, HttpStatus, InternalServerErrorException, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req, Sse, StreamableFile,
 } from '@nestjs/common';
 import {
   experienceDraftSchema, locationSubmissionSchema, type Challenge, type ExperienceDraft, type LocationSubmission,
@@ -13,6 +13,8 @@ import { snapshotEvents } from './snapshot-events.js';
 import { PhotoStorageService } from './photo-storage.service.js';
 import { ProfileService } from './profile.service.js';
 import { lockSession, requireActiveSession, reviewEndsAt } from './session-policy.js';
+import { challengeRetryPolicy, requireRetryAllowed } from './challenge-retry-policy.js';
+import { advance, requireAvailable, runProgression } from './challenge-progression.js';
 
 const locationIntervalMs = 5_000;
 const locationMaxAgeMs = 30_000;
@@ -79,12 +81,23 @@ export class ChallengeController {
   async progress(
     @Headers('authorization') auth: string | undefined,
     @Param('runId', ParseUUIDPipe) runId: string,
+    @Query('challengeId', new ParseUUIDPipe({ optional: true })) selectedId?: string,
   ) {
     return this.withRun(auth, runId, async (tx, run, draft, session) => {
+      const state = await runProgression(tx, run, draft);
       const summary = { title: draft.title, total: draft.challenges.length, sessionId: run.sessionId };
       if (session?.cancelledAt) return { ...summary, cancelled: true };
-      const challenge = draft.challenges[run.position];
-      if (!challenge) return { ...summary, cancelled: false, completed: true, challenge: null };
+      const challenges = draft.challenges.flatMap(item => {
+        const status = state.states.get(item.id)!;
+        // Locked and unchosen routes expose neither their titles nor clues.
+        return status === 'LOCKED' || status === 'EXCLUDED' ? [] : [{ id: item.id, title: item.title, optional: item.optional, status }];
+      });
+      const canFinish = state.canFinish && ![...state.states.values()].includes('PENDING_REVIEW');
+      const base = { ...summary, cancelled: false as const, verified: state.completed.size, challenges, canFinish };
+      if (run.completedAt) return { ...base, completed: true, challenge: null };
+      const selectable = draft.challenges.filter(item => ['AVAILABLE', 'PENDING_REVIEW'].includes(state.states.get(item.id)!));
+      const challenge = selectable.find(item => item.id === selectedId) ?? selectable.find(item => !item.optional) ?? selectable[0];
+      if (!challenge) return { ...base, completed: false, challenge: null, closed: !!session && new Date() >= session.endsAt };
       const pending = await tx.challengeAttempt.findFirst({
         where: { runId, challengeId: challenge.id, status: 'PENDING' },
         select: { id: true },
@@ -96,23 +109,86 @@ export class ChallengeController {
       });
       const now = new Date();
       const reviewExpired = !!pending && !!session && now >= reviewEndsAt(session);
+      const [attempts, reveals] = await Promise.all([
+        challengeRetryPolicy(tx, runId, challenge, now),
+        tx.challengeHintReveal.findMany({ where: { runId, challengeId: challenge.id }, orderBy: { hintIndex: 'asc' }, select: { hintIndex: true } }),
+      ]);
       return {
-        ...summary, cancelled: false,
+        ...base,
         completed: false,
         rejectionFeedback: pending ? null : rejected?.feedback ?? null,
         rejectedAttemptId: rejected?.id ?? null,
         closed: session !== null && now >= session.endsAt,
-        position: run.position,
         challenge: {
           id: challenge.id,
           title: challenge.title,
           instructions: challenge.instructions,
           type: challenge.type,
-          options: challenge.type === 'MULTIPLE_CHOICE' ? challenge.options : [],
+          optional: challenge.optional,
+          options: challenge.type === 'MULTIPLE_CHOICE' || challenge.type === 'CHOICE' ? challenge.options : [],
+          evidence: challenge.type === 'COMPOSITE' ? challenge.verification.challengeIds.filter(id => !state.excluded.has(id)).map(id => ({
+            id, title: state.states.get(id) === 'LOCKED' ? 'Locked evidence challenge' : draft.challenges.find(item => item.id === id)!.title, completed: state.completed.has(id),
+          })) : [],
+          evidenceMode: challenge.verification.mode,
+          evidenceCount: challenge.verification.count,
         },
         pendingAttemptId: reviewExpired ? null : pending?.id ?? null,
         reviewExpired,
+        attempts,
+        hints: { total: challenge.hints.length, revealed: reveals.map(({ hintIndex }) => challenge.hints[hintIndex]) },
       };
+    });
+  }
+
+  @Post(':runId/hints')
+  @Header('Cache-Control', 'private, no-store')
+  async revealHint(
+    @Headers('authorization') auth: string | undefined,
+    @Param('runId', ParseUUIDPipe) runId: string,
+    @Body() body: unknown,
+  ) {
+    const challengeId = requiredUuid(field(body, 'challengeId'));
+    const index = field(body, 'index');
+    if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= 5) {
+      throw new BadRequestException('Choose a valid hint.');
+    }
+    return this.withRun(auth, runId, async (tx, run, draft, session, playerId) => {
+      const challenge = draft.challenges.find(({ id }) => id === challengeId);
+      if (!challenge?.hints[index]) {
+        throw new ConflictException('This hint is not available.');
+      }
+      const where = { runId_challengeId_hintIndex: { runId, challengeId, hintIndex: index } };
+      const previous = await tx.challengeHintReveal.findUnique({ where });
+      if (previous) return { index, text: challenge.hints[index] };
+      const state = await runProgression(tx, run, draft);
+      if (run.completedAt || !['AVAILABLE', 'PENDING_REVIEW'].includes(state.states.get(challengeId)!)) throw new ConflictException('This challenge is not active.');
+      if (session) requireActiveSession(session);
+      const count = await tx.challengeHintReveal.count({ where: { runId, challengeId } });
+      if (count !== index) throw new ConflictException('Reveal the previous hint first.');
+      const now = new Date();
+      if (session) requireActiveSession(session, now);
+      await tx.challengeHintReveal.create({ data: { runId, challengeId, hintIndex: index, revealedById: playerId, createdAt: now } });
+      return { index, text: challenge.hints[index] };
+    });
+  }
+
+  @Post(':runId/finish')
+  @Header('Cache-Control', 'private, no-store')
+  async finish(
+    @Headers('authorization') auth: string | undefined,
+    @Param('runId', ParseUUIDPipe) runId: string,
+  ) {
+    return this.withRun(auth, runId, async (tx, run, draft, session) => {
+      if (run.completedAt) return { completed: true };
+      if (session) requireActiveSession(session);
+      const state = await runProgression(tx, run, draft);
+      if (!state.canFinish || [...state.states.values()].includes('PENDING_REVIEW')) {
+        throw new ConflictException('Complete the required challenges and resolve pending reviews before finishing.');
+      }
+      const now = new Date();
+      if (session) requireActiveSession(session, now);
+      await tx.challengeRun.update({ where: { id: runId }, data: { position: state.completed.size, completedAt: now } });
+      return { completed: true };
     });
   }
 
@@ -121,8 +197,9 @@ export class ChallengeController {
   async events(
     @Headers('authorization') auth: string | undefined,
     @Param('runId', ParseUUIDPipe) runId: string,
+    @Query('challengeId', new ParseUUIDPipe({ optional: true })) selectedId?: string,
   ) {
-    return snapshotEvents(() => this.progress(auth, runId), await this.progress(auth, runId));
+    return snapshotEvents(() => this.progress(auth, runId, selectedId), await this.progress(auth, runId, selectedId));
   }
 
   @Post(':runId/photos/:challengeId/:attemptId')
@@ -136,7 +213,10 @@ export class ChallengeController {
   ) {
     await this.withRun(auth, runId, async (tx, run, draft, session) => {
       const previous = await tx.challengeAttempt.findUnique({ where: { runId_id: { runId, id } } });
-      if (!previous) requirePhotoChallenge(draft, run, challengeId, session);
+      if (!previous) {
+        const challenge = await requirePhotoChallenge(tx, draft, run, challengeId, session);
+        await requireRetryAllowed(tx, runId, challenge);
+      }
     });
     const { bytes, digest } = await this.photos.decode(request);
     return this.withRun(auth, runId, async (tx, run, draft, session, playerId) => {
@@ -149,9 +229,8 @@ export class ChallengeController {
         }
         return { id, status: previous.status };
       }
-      const challenge = requirePhotoChallenge(draft, run, challengeId, session);
-      const pending = await tx.challengeAttempt.findFirst({ where: { runId, challengeId, status: 'PENDING' } });
-      if (pending) throw new ConflictException('A submission is awaiting review.');
+      const challenge = await requirePhotoChallenge(tx, draft, run, challengeId, session);
+      await requireRetryAllowed(tx, runId, challenge);
       const objectKey = await this.photos.save(bytes);
       const now = new Date();
       if (session) requireActiveSession(session, now);
@@ -160,7 +239,7 @@ export class ChallengeController {
         data: { runId, id, challengeId, status, submittedById: playerId, createdAt: now,
           photo: { create: { objectKey, digest, byteSize: bytes.length } } },
       });
-      if (status === 'APPROVED') await advance(tx, run, draft.challenges.length, now);
+      if (status === 'APPROVED') await advance(tx, run, draft, now, playerId);
       return { id, status };
     });
   }
@@ -203,20 +282,17 @@ export class ChallengeController {
       }
 
       if (session) requireActiveSession(session);
-      const challenge = draft.challenges[run.position];
-      if (challenge?.id !== challengeId) throw new ConflictException('This challenge is not active.');
-      const pending = await tx.challengeAttempt.findFirst({
-        where: { runId, challengeId, status: 'PENDING' },
-      });
-      if (pending) throw new ConflictException('A submission is awaiting review.');
+      const { challenge } = await requireAvailable(tx, run, draft, challengeId);
+      if (challenge.type === 'COMPOSITE') throw new BadRequestException('Composite evidence is verified automatically.');
       const status = verify(challenge, answer);
+      await requireRetryAllowed(tx, runId, challenge);
       const now = new Date();
       if (session) requireActiveSession(session, now);
       await tx.challengeAttempt.create({
         data: { runId, id, challengeId, answer: typeof answer === 'string' ? answer : null,
           status, submittedById: playerId, createdAt: now },
       });
-      if (status === 'APPROVED') await advance(tx, run, draft.challenges.length, now);
+      if (status === 'APPROVED') await advance(tx, run, draft, now, playerId);
       return { id, status };
     });
   }
@@ -244,10 +320,12 @@ export class ChallengeController {
       }
 
       if (session) requireActiveSession(session);
-      const challenge = draft.challenges[run.position];
-      if (challenge?.id !== challengeId || challenge.type !== 'GPS') {
+      const { challenge } = await requireAvailable(tx, run, draft, challengeId);
+      if (challenge.type !== 'GPS') {
         throw new ConflictException('This GPS challenge is not active.');
       }
+
+      await requireRetryAllowed(tx, runId, challenge);
 
       const now = Date.now();
       const recent = await tx.challengeAttempt.findFirst({
@@ -262,7 +340,7 @@ export class ChallengeController {
       await tx.challengeAttempt.create({
         data: { runId, id, challengeId, status, locationResult: result, submittedById: playerId, createdAt: submittedAt },
       });
-      if (status === 'APPROVED') await advance(tx, run, draft.challenges.length, submittedAt);
+      if (status === 'APPROVED') await advance(tx, run, draft, submittedAt, playerId);
       return { id, status, result };
     });
   }
@@ -290,7 +368,8 @@ export class ChallengeController {
       const challenge = draft.challenges.find(({ id }) => id === attempt.challengeId);
       if (challenge?.mode !== 'MANUAL') throw new ConflictException('This challenge does not use manual review.');
       if (attempt.status === status) return { id: attemptId, status };
-      if (attempt.status !== 'PENDING' || draft.challenges[run.position]?.id !== attempt.challengeId) {
+      const state = await runProgression(tx, run, draft);
+      if (run.completedAt || attempt.status !== 'PENDING' || state.states.get(attempt.challengeId) !== 'PENDING_REVIEW') {
         throw new ConflictException('This attempt is no longer awaiting review.');
       }
       const now = new Date();
@@ -298,7 +377,7 @@ export class ChallengeController {
         throw new ConflictException('This session is closed for review.');
       }
       await tx.challengeAttempt.update({ where, data: { status, reviewedAt: now, feedback: approved ? null : feedback } });
-      if (approved) await advance(tx, run, draft.challenges.length, now);
+      await advance(tx, run, draft, now, attempt.submittedById, !!session && now >= session.endsAt);
       return { id: attemptId, status };
     }, true);
   }
@@ -340,20 +419,11 @@ export class ChallengeController {
   }
 }
 
-function requirePhotoChallenge(draft: ExperienceDraft, run: ChallengeRun, challengeId: string, session: GameSession | null) {
+async function requirePhotoChallenge(tx: Prisma.TransactionClient, draft: ExperienceDraft, run: ChallengeRun, challengeId: string, session: GameSession | null) {
   if (session) requireActiveSession(session);
-  const challenge = draft.challenges[run.position];
-  if (challenge?.id !== challengeId || challenge.type !== 'PHOTO') {
-    throw new ConflictException('This photo challenge is not active.');
-  }
+  const { challenge } = await requireAvailable(tx, run, draft, challengeId);
+  if (challenge.type !== 'PHOTO') throw new ConflictException('This photo challenge is not active.');
   return challenge;
-}
-
-function advance(tx: Prisma.TransactionClient, run: ChallengeRun, total: number, now: Date) {
-  return tx.challengeRun.update({
-    where: { id: run.id },
-    data: { position: { increment: 1 }, ...(run.position + 1 === total && { completedAt: now }) },
-  });
 }
 
 function verify(challenge: Challenge, answer: unknown) {
@@ -369,7 +439,7 @@ function verify(challenge: Challenge, answer: unknown) {
   if (challenge.type === 'NUMERIC' && !Number.isFinite(Number(answer))) {
     throw new BadRequestException('Provide a finite number.');
   }
-  if (challenge.type === 'MULTIPLE_CHOICE' && !challenge.options.includes(answer)) {
+  if ((challenge.type === 'MULTIPLE_CHOICE' || challenge.type === 'CHOICE') && !challenge.options.includes(answer)) {
     throw new BadRequestException('Select one of the choices.');
   }
   if (challenge.mode === 'MANUAL') return 'PENDING';
