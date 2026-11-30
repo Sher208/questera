@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Competition, Participation } from '@questera/contracts';
-import { TravelFeature } from '../../travel-feature';
 import { CalendarDays, Compass, KeyRound, MapPin, Users } from 'lucide-react';
 import { gameRequest } from '../game-api';
 import { EmptyCard, PageHeading, StatusBadge } from '../page-ui';
@@ -39,19 +38,19 @@ export default async function Explore({ searchParams }: {
   const { sessions, nextCursor }: { sessions: PublicSession[]; nextCursor: string | null } = await response.json();
   return (
     <>
-      <PageHeading title="Explore" description="Find a real-world hunt and plan your next day out." />
+      <PageHeading
+        title="Explore"
+        description="Find a real-world hunt and plan your next day out."
+        action={(
+          <Link className="button-secondary" href="/explore/join">
+            <KeyRound aria-hidden="true" className="size-4 shrink-0" /> Join with a hunt key
+          </Link>
+        )}
+      />
       {registration === 'failed' && (
         <p role="alert" className="hunt-feedback mb-4">Registration failed. Check the available seats and session times.</p>
       )}
-      {!after && (
-        <TravelFeature title="The city is your game board">
-          <p>Follow clues, solve challenges, and discover places along the way.</p>
-          <Link className="button-on-dark" href="/explore/join">
-            <KeyRound aria-hidden="true" className="size-4 shrink-0" /> Join with a hunt key
-          </Link>
-        </TravelFeature>
-      )}
-      <section aria-labelledby="public-hunts" className="mt-7 grid gap-3 sm:mt-9 sm:gap-4">
+      <section aria-labelledby="public-hunts" className="grid gap-3 sm:gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="section-heading" id="public-hunts">Public hunts</h2>
           {after && <Link className="button-secondary" href="/explore">First page</Link>}
