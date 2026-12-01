@@ -120,3 +120,5 @@ See [infrastructure](infrastructure.md), [deployment](deployment.md), [provider 
 ## Shared interface system
 
 The authenticated AppShell owns the visible Player/Gamemaster switch and responsive navigation. Role attributes select semantic accent tokens; shared headings, forms, buttons, panels, badges and session summaries keep a single component vocabulary. Explore filters public metadata locally while registration and gameplay remain server actions backed by API authorization. No private challenge data enters discovery filters. See [design system](design-system.md) for component ownership and terminology.
+
+Application telemetry uses a small provider-neutral workspace interface with per-app Sentry adapters and JSON server logs. Request correlation uses AsyncLocalStorage in the API. Privacy filtering precedes export; framework tracing remains adapter-specific. See [observability](observability.md).

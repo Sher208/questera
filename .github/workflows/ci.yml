@@ -34,7 +34,7 @@ jobs:
           pnpm --filter @questera/api exec prisma migrate status
           QUESTERA_INFRA_TEST_DATABASE_URL="$DATABASE_URL" node --test apps/api/test/identity.integration.mjs
           docker compose --env-file .env.example exec -T db psql -U questera -v ON_ERROR_STOP=1 -c 'SELECT PostGIS_Version()'
-          node apps/api/dist/main.js &
+          node --import ./apps/api/dist/instrument.js apps/api/dist/main.js &
           api_pid=$!
           trap 'kill "$api_pid"' EXIT
           curl --fail --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:3001/api/v1/health/live
@@ -80,6 +80,13 @@ jobs:
       - uses: docker/build-push-action@v6
         id: build
         with:
+          build-args: |
+            SENTRY_ORG=${{ vars.SENTRY_ORG }}
+            SENTRY_PROJECT=${{ matrix.name == 'api' && vars.SENTRY_API_PROJECT || vars.SENTRY_WEB_PROJECT }}
+            SENTRY_RELEASE=${{ github.sha }}
+            NEXT_PUBLIC_SENTRY_RELEASE=${{ github.sha }}
+          secrets: |
+            sentry_auth_token=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.SENTRY_AUTH_TOKEN || '' }}
           context: .
           file: ${{ matrix.file }}
           target: ${{ matrix.target }}

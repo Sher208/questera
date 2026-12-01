@@ -1,3 +1,4 @@
+import { traceHeaders } from '../../../../observability';
 import { apiUrl } from '../../../../api-config';
 import { auth } from '@clerk/nextjs/server';
 import { clerkConfigured } from '../../../../auth-config';
@@ -18,7 +19,7 @@ async function forward(request: Request, { params }: { params: Promise<{ operati
   const session = await auth();
   const token = session.isAuthenticated ? await session.getToken() : null;
   if (!token) return new Response(null, { status: 401 });
-  const headers = new Headers({ Authorization: `Bearer ${token}` });
+  const headers = new Headers({ ...traceHeaders(), 'X-Request-ID': request.headers.get('x-request-id') ?? crypto.randomUUID(), Authorization: `Bearer ${token}` });
   const options: RequestInit & { duplex?: 'half' } = {
     method: request.method, headers, cache: 'no-store', signal: request.signal,
   };

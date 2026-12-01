@@ -1,1 +1,17 @@
-{"compilerOptions":{"strict":true,"target":"ES2022","module":"NodeNext","rootDir":"src","outDir":"dist","experimentalDecorators":true,"emitDecoratorMetadata":true,"skipLibCheck":true},"include":["src"]}
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "NodeNext",
+    "rootDir": "src",
+    "outDir": "dist",
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "skipLibCheck": true,
+    "sourceMap": true,
+    "inlineSources": true
+  },
+  "include": [
+    "src"
+  ]
+}

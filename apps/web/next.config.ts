@@ -1,3 +1,4 @@
+import { withSentryConfig } from '@sentry/nextjs/config';
 import path from 'node:path';
 import type { NextConfig } from 'next';
 
@@ -33,4 +34,8 @@ const config: NextConfig = {
     ];
   },
 };
-export default config;
+export default withSentryConfig(config, {
+  org: process.env.SENTRY_ORG, project: process.env.SENTRY_PROJECT,
+  silent: !process.env.CI,
+  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN, deleteSourcemapsAfterUpload: true },
+});

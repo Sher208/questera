@@ -2,13 +2,18 @@
   "name": "questera",
   "private": true,
   "packageManager": "pnpm@12.23.0",
-  "engines": {"node": ">=24.11 <25"},
+  "engines": {
+    "node": ">=24.11 <25"
+  },
   "scripts": {
-    "prepare:workspace": "pnpm --filter @questera/contracts build && pnpm --filter @questera/api db:generate",
+    "prepare:workspace": "pnpm --filter @questera/observability build && pnpm --filter @questera/contracts build && pnpm --filter @questera/api db:generate",
     "dev": "pnpm prepare:workspace && pnpm -r --parallel --if-present dev",
     "db:studio": "pnpm --filter @questera/api exec prisma studio --port 5555",
     "lint": "pnpm prepare:workspace && pnpm -r lint",
     "typecheck": "pnpm prepare:workspace && pnpm -r typecheck",
     "build": "pnpm prepare:workspace && pnpm --filter './apps/*' -r build"
+  },
+  "devDependencies": {
+    "@sentry/cli": "3.8.2"
   }
 }

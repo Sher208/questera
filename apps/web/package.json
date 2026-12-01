@@ -10,6 +10,8 @@
   "dependencies": {
     "@clerk/nextjs": "7.10.10",
     "@questera/contracts": "workspace:*",
+    "@questera/observability": "workspace:*",
+    "@sentry/nextjs": "11.21.0",
     "lucide-react": "1.78.0",
     "next": "16.4.6",
     "react": "^19.0.0",

@@ -20,6 +20,8 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@questera/contracts": "workspace:*",
+    "@questera/observability": "workspace:*",
+    "@sentry/nestjs": "11.21.0",
     "dotenv": "^17.0.0",
     "pg": "^8.0.0",
     "reflect-metadata": "^0.2.2",

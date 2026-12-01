@@ -2,6 +2,7 @@ packages:
   - apps/*
   - packages/*
 allowBuilds:
+  '@sentry/cli': false
   sharp: true
   '@prisma/engines': true
   prisma: false
@@ -16,3 +17,19 @@ minimumReleaseAgeExclude:
   - '@clerk/shared@4.50.0'
   - '@aws-sdk/client-s3@3.1178.0'
   - "@aws-sdk/s3-request-presigner@3.1178.0"
+  - '@sentry/bundler-plugins@11.21.0'
+  - '@sentry/core@11.21.0'
+  - '@sentry/nestjs@11.21.0'
+  - '@sentry/node@11.21.0'
+  - '@sentry/opentelemetry@11.21.0'
+  - '@sentry/server-runtime-injection@11.21.0'
+  - '@sentry/server-utils@11.21.0'
+  - '@sentry/browser-utils@11.21.0'
+  - '@sentry/browser@11.21.0'
+  - '@sentry/cloudflare@11.21.0'
+  - '@sentry/feedback@11.21.0'
+  - '@sentry/nextjs@11.21.0'
+  - '@sentry/react@11.21.0'
+  - '@sentry/replay-canvas@11.21.0'
+  - '@sentry/replay@11.21.0'
+  - '@sentry/vercel-edge@11.21.0'
