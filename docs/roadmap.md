@@ -44,3 +44,5 @@ The repository contains portable API and web images, PostgreSQL/PostGIS and S3 i
 ## Interface refresh
 
 Player and Gamemaster share semantic design tokens and reusable controls, with distinct role accents and an always-visible workspace switch. Explore supports filtering the loaded hunt page, My Hunts prioritizes playable hunts, and Play provides expandable challenge navigation. Studio and session screens use the same foundations. See [design system](design-system.md) and [UI verification](ui-verification.md).
+
+Sentry integration adds structured logging, error reporting and sampled traces through provider adapters. Live ingestion, source-map delivery, uptime and email verification remain operator acceptance steps until real project configuration is supplied; see [observability](observability.md).

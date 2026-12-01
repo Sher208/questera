@@ -1,3 +1,5 @@
+import { traceHeaders } from '../../observability';
+import { headers as requestHeaders } from 'next/headers';
 import { apiUrl } from '../../api-config';
 import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
@@ -11,7 +13,7 @@ export async function gameRequest(path: string, body?: object) {
   return fetch(apiUrl(path), {
     method: body === undefined ? 'GET' : 'POST',
     body: body === undefined ? undefined : JSON.stringify(body),
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    headers: { ...traceHeaders(), 'X-Request-ID': (await requestHeaders()).get('x-request-id') ?? crypto.randomUUID(), Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     cache: 'no-store',
     signal: AbortSignal.timeout(5000),
   });

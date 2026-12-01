@@ -16,3 +16,5 @@ Migrate one component at a time. Record the source and destination configuration
 The migration backfills all legacy subjects to `urn:questera:legacy-clerk` and retains the old column as nullable. Each mapped user claims the legacy identity under the original issuer on first successful login. Set `LEGACY_CLERK_ISSUER` before release to the exact original Clerk issuer. During future Clerk instance changes, map remaining legacy rows using a trusted subject inventory or temporarily keep the original issuer available for verification. Review tombstones and collisions before any bulk mapping. No migration changes game ownership, registrations or run IDs.
 
 Existing API environments must rename `CLERK_ISSUER` to `AUTH_ISSUER`. Replace `PHOTO_BUCKET` and `AWS_REGION` with `S3_BUCKET` and `S3_REGION`, and set `STORAGE_PROVIDER=s3`. When adopting R2, also set `S3_ENDPOINT` and the R2 credential pair.
+
+For Sentry replacement, implement the Observability interface and replace each app’s framework instrumentation and trace propagation adapter. JSON stdout remains available without Sentry. See [observability](observability.md) for configuration and limitations.

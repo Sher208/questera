@@ -1,3 +1,4 @@
+import { telemetry } from './observability.js';
 import { Injectable, OnApplicationShutdown, ServiceUnavailableException } from '@nestjs/common';
 import {
   DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client, S3ServiceException,
@@ -45,6 +46,7 @@ export class S3Storage extends ObjectStorage implements OnApplicationShutdown {
       if (!result.Body) throw new ObjectMissingError();
       return Buffer.from(await result.Body.transformToByteArray());
     } catch (error) {
+      telemetry.log('warn', 'Private storage operation failed', { operation: 'storage.read', outcome: 'failed' });
       this.rethrow(error);
     }
   }
@@ -74,6 +76,7 @@ export class S3Storage extends ObjectStorage implements OnApplicationShutdown {
       }), { abortSignal: AbortSignal.timeout(4000) });
       return { contentType: result.ContentType, size: result.ContentLength, etag: result.ETag };
     } catch (error) {
+      telemetry.log('warn', 'Private storage operation failed', { operation: 'storage.read', outcome: 'failed' });
       this.rethrow(error);
     }
   }

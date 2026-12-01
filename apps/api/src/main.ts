@@ -1,5 +1,8 @@
-import 'dotenv/config';
-import { ConsoleLogger, Module, VersioningType } from '@nestjs/common';
+import './instrument.js';
+import { ApplicationLogger, ApplicationExceptionFilter, observeRequest, telemetry, TelemetryShutdown } from './observability.js';
+import { HttpAdapterHost } from '@nestjs/core';
+import { SentryModule } from '@sentry/nestjs/setup';
+import { Module, VersioningType } from '@nestjs/common';
 import { RuntimeConfig } from './config.js';
 import { NestFactory } from '@nestjs/core';
 import { DatabaseService } from './database.service.js';
@@ -19,12 +22,13 @@ import { SessionTeamController } from './session-team.controller.js';
 import { SessionModerationController } from './session-moderation.controller.js';
 
 @Module({
+  imports: [SentryModule.forRoot()],
   controllers: [
     HealthController, ProfileController, StudioController, ChallengeController,
     ScheduledSessionController, SessionTeamController, SessionModerationController, IdentityWebhookController,
   ],
   providers: [
-    RuntimeConfig, DatabaseService, SessionService, ProfileService, PhotoStorageService,
+    TelemetryShutdown, RuntimeConfig, DatabaseService, SessionService, ProfileService, PhotoStorageService,
     { provide: IdentityProvider, useExisting: SessionService },
     { provide: ObjectStorage, useClass: S3Storage },
   ],
@@ -33,12 +37,10 @@ class AppModule {}
 
 async function bootstrap() {
   const config = new RuntimeConfig();
-  const levels = ['error', 'warn', 'log', 'debug', 'verbose'] as const;
-  const limits = { error: 1, warn: 2, info: 3, debug: 5 };
-  const logger = new ConsoleLogger({ json: true, logLevels: [
-    'fatal', ...levels.slice(0, limits[config.values.logLevel]),
-  ] });
+  const logger = new ApplicationLogger();
   const app = await NestFactory.create(AppModule, { logger, rawBody: true, abortOnError: false });
+  app.use(observeRequest);
+  app.useGlobalFilters(new ApplicationExceptionFilter(app.get(HttpAdapterHost)));
   if (config.values.corsOrigins.length) app.enableCors({ origin: config.values.corsOrigins });
   app.setGlobalPrefix('api');
   app.enableVersioning({ type: VersioningType.URI });
@@ -50,7 +52,8 @@ async function bootstrap() {
   await app.listen(config.values.port, config.values.host);
 }
 
-void bootstrap().catch(error => {
-  new ConsoleLogger({ json: true }).error(error instanceof Error ? error.message : 'API startup failed');
+void bootstrap().catch(async error => {
+  telemetry.captureException(error, { operation: 'startup' });
+  await telemetry.flush();
   process.exitCode = 1;
 });

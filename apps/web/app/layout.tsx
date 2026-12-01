@@ -1,3 +1,4 @@
+import { traceHeaders } from '../observability';
 import { ClerkProvider } from '@clerk/nextjs';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
@@ -5,12 +6,15 @@ import { clerkConfigured } from '../auth-config';
 import { PwaProvider } from './pwa-provider';
 import './globals.css';
 
-export const metadata: Metadata = {
-  title: 'Questera',
-  description: 'Create, discover and play real-world adventures.',
-  appleWebApp: { capable: true, title: 'Questera', statusBarStyle: 'default' },
-  icons: { icon: '/icons/compass.svg', apple: '/icons/apple-touch-icon.png' },
-};
+export function generateMetadata(): Metadata {
+  return {
+    title: 'Questera',
+    description: 'Create, discover and play real-world adventures.',
+    appleWebApp: { capable: true, title: 'Questera', statusBarStyle: 'default' },
+    icons: { icon: '/icons/compass.svg', apple: '/icons/apple-touch-icon.png' },
+    other: traceHeaders(),
+  };
+}
 export const viewport: Viewport = { viewportFit: 'cover', themeColor: '#20252b' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
