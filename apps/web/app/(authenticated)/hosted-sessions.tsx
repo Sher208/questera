@@ -33,7 +33,7 @@ export function groupHostedSessions(sessions: HostedSession[]) {
 
 export function SessionMetrics({ metrics }: { metrics: { label: string; value: number | string }[] }) {
   return (
-    <dl className="grid grid-cols-3 divide-x divide-line rounded-card border border-line bg-white shadow-panel">
+    <dl className="session-metrics">
       {metrics.map(({ label, value }) => (
         <div key={label} className="flex min-w-0 flex-col-reverse gap-1 px-2.5 py-3 sm:px-5 sm:py-4">
           <dt className="text-xs leading-snug text-muted sm:text-sm">{label}</dt>

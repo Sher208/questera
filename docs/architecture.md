@@ -116,3 +116,7 @@ QA places SeaweedFS on the same Pi as the API with a capped storage filesystem. 
 SSE streams poll database snapshots per connection and reconnect after roughly 20 seconds. Replica restarts lose open streams and the in-process signing key cache. Persistent state stays in PostgreSQL and private object storage, so sticky sessions and Redis are unnecessary. Media writes and DB commits cannot be atomic across providers. Failed transactions can leave unreferenced objects; inventory evidence and reference keys before orphan cleanup and allow a safety window for in-flight writes.
 
 See [infrastructure](infrastructure.md), [deployment](deployment.md), [provider migration](provider-migration.md), and [backup and recovery](backup-and-recovery.md).
+
+## Shared interface system
+
+The authenticated AppShell owns the visible Player/Gamemaster switch and responsive navigation. Role attributes select semantic accent tokens; shared headings, forms, buttons, panels, badges and session summaries keep a single component vocabulary. Explore filters public metadata locally while registration and gameplay remain server actions backed by API authorization. No private challenge data enters discovery filters. See [design system](design-system.md) for component ownership and terminology.

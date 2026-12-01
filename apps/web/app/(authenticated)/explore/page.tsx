@@ -4,6 +4,7 @@ import type { Competition, Participation } from '@questera/contracts';
 import { CalendarDays, Compass, KeyRound, MapPin, Users } from 'lucide-react';
 import { gameRequest } from '../game-api';
 import { EmptyCard, PageHeading, StatusBadge } from '../page-ui';
+import { Discovery } from './discovery';
 import { SubmitButton } from '../submit-button';
 
 type PublicSession = {
@@ -40,7 +41,7 @@ export default async function Explore({ searchParams }: {
     <>
       <PageHeading
         title="Explore"
-        description="Find a real-world hunt and plan your next day out."
+        description="Discover real-world hunts and find your next adventure."
         action={(
           <Link className="button-secondary" href="/explore/join">
             <KeyRound aria-hidden="true" className="size-4 shrink-0" /> Join with a hunt key
@@ -60,11 +61,8 @@ export default async function Explore({ searchParams }: {
             Public hunts will appear here when hosts list them.
           </EmptyCard>
         ) : (
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,23rem),1fr))] gap-4">
-            {sessions.map(session => (
-              <li key={session.id} className="min-w-0"><HuntCard session={session} /></li>
-            ))}
-          </ul>
+          <Discovery items={sessions.map(session => ({ id: session.id, title: session.title, city: session.city,
+            format: session.format, card: <HuntCard session={session} /> }))} />
         )}
         {nextCursor && (
           <Link className="button-secondary justify-self-start" href={`/explore?after=${encodeURIComponent(nextCursor)}`}>More hunts</Link>
@@ -80,6 +78,7 @@ function HuntCard({ session }: { session: PublicSession }) {
     : canRegister ? 'Registration open' : session.registrationOpen ? 'Session full' : 'Registration closed';
   return (
     <article className="session-card">
+
       <div className="session-card-body">
         <div className="grid gap-2">
           <StatusBadge tone={session.registered || canRegister ? 'success' : 'neutral'}>{status}</StatusBadge>

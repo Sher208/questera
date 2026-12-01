@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'Questera', statusBarStyle: 'default' },
   icons: { icon: '/icons/compass.svg', apple: '/icons/apple-touch-icon.png' },
 };
-export const viewport: Viewport = { viewportFit: 'cover', themeColor: '#205b46' };
+export const viewport: Viewport = { viewportFit: 'cover', themeColor: '#20252b' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
