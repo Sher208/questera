@@ -15,7 +15,7 @@ export function generateMetadata(): Metadata {
     other: traceHeaders(),
   };
 }
-export const viewport: Viewport = { viewportFit: 'cover', themeColor: '#20252b' };
+export const viewport: Viewport = { viewportFit: 'cover', themeColor: '#2746cf' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
@@ -30,11 +30,15 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               appearance={{
                 variables: {
                   colorPrimary: 'var(--color-accent)',
+                  colorForeground: 'var(--color-ink)',
+                  colorMutedForeground: 'var(--color-muted)',
+                  colorDanger: 'var(--color-danger)',
                   borderRadius: 'var(--radius-control)',
                 },
                 elements: {
                   cardBox: { boxShadow: 'var(--shadow-panel)', border: '1px solid var(--color-line)' },
-                  formFieldInput: { minHeight: '2.75rem', fontSize: '1rem' },
+                  headerTitle: { fontFamily: 'var(--font-display)', fontWeight: '800' },
+                  formFieldInput: { minHeight: '2.75rem', fontSize: '1rem', borderColor: 'var(--color-control)' },
                   formFieldLabel: { fontSize: '.875rem' },
                   formButtonPrimary: 'min-h-11',
                   socialButtonsBlockButton: 'min-h-11',

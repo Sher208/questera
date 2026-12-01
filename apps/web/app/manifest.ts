@@ -10,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: '/my-hunts',
     scope: '/',
     display: 'standalone',
-    background_color: '#fafbfc',
-    theme_color: '#20252b',
+    background_color: '#f6f7ff',
+    theme_color: '#2746cf',
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

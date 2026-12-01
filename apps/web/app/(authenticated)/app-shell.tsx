@@ -30,7 +30,6 @@ export function AppShell({ children, account, initialCollapsed, preferenceCookie
       <a href="#main" className="skip-link">Skip to content</a>
       <header className="app-sidebar">
         <Brand href={workspaces[workspace].href} />
-        <div className="sidebar-context"><span className="eyebrow">Your workspace</span><strong>{workspaces[workspace].name}</strong></div>
         <Navigation {...{ collapsed, pathname, workspace }} />
 
         <button type="button" className="icon-button sidebar-toggle" aria-label={toggleLabel}
@@ -41,7 +40,6 @@ export function AppShell({ children, account, initialCollapsed, preferenceCookie
       </header>
       <div className="app-content">
         <div className="workspace-bar">
-          <span className="workspace-caption">Questera / {workspaces[workspace].name}</span>
           <nav className="workspace-switch" aria-label="Switch workspace">
             <Link href="/explore" aria-current={workspace === 'player' ? 'true' : undefined}><Compass aria-hidden="true" />Player</Link>
             <Link href="/gamemaster" aria-current={workspace === 'gamemaster' ? 'true' : undefined}><Settings2 aria-hidden="true" />Gamemaster</Link>

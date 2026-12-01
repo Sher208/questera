@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { LocationSubmission } from '@questera/contracts';
+import Image from 'next/image';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { Check } from 'lucide-react';
+import { Waypoints } from 'lucide-react';
 import { gameRequest } from '../../game-api';
 import { LiveRefresh } from '../../live-refresh';
 import { BackLink, PageHeading, SectionPanel, StatusBadge } from '../../page-ui';
@@ -64,7 +65,7 @@ function ChallengeNavigation({ progress, runId, selectedId }: { progress: Progre
     <p className="my-3 text-sm text-muted">{progress.verified} of {progress.total} challenges verified. Other routes stay hidden.</p>
     <ul className="grid gap-2">
       {progress.challenges.map(item => <li key={item.id} className="flex items-center justify-between gap-3">
-        {item.status === 'COMPLETED' ? <span className="text-sm">{item.title}</span> : <Link className="min-w-0 flex-1 wrap-break-word text-sm font-medium text-accent underline underline-offset-4"
+        {item.status === 'COMPLETED' ? <span className="min-w-0 wrap-break-word text-sm">{item.title}</span> : <Link className="flex min-h-11 min-w-0 flex-1 items-center wrap-break-word text-sm font-medium text-accent underline underline-offset-4"
           aria-current={selectedId === item.id ? 'step' : undefined} href={`/play/${runId}?challengeId=${item.id}`}>{item.title}</Link>}
         <span className="shrink-0 text-xs text-muted">{item.status === 'COMPLETED' ? 'Verified' : item.status === 'PENDING_REVIEW' ? 'In review' : item.optional ? 'Optional' : 'Required'}</span>
       </li>)}
@@ -108,7 +109,7 @@ export default async function PlayPage({ params, searchParams }: {
   const progress: Progress = await response.json();
   if (progress.cancelled) {
     return (
-      <div className="play-workspace mx-auto max-w-2xl">
+      <div className="mx-auto max-w-2xl">
         <BackLink href="/my-hunts">My Hunts</BackLink>
         <PageHeading title={progress.title} />
         <p className="hunt-feedback">This session was cancelled.</p>
@@ -117,24 +118,24 @@ export default async function PlayPage({ params, searchParams }: {
   }
   if (progress.completed) {
     return (
-      <div className="play-workspace mx-auto max-w-2xl">
+      <div className="mx-auto max-w-2xl">
         <LiveRefresh path={`challenge-runs/${runId}`} challengeId={challengeId} />
         <BackLink href="/my-hunts">My Hunts</BackLink>
         <PageHeading title={progress.title} />
-        <div className="overflow-hidden rounded-card border border-line bg-surface">
-          <section className="grid justify-items-center gap-3 px-5 py-10 text-center sm:py-14">
-            <span className="empty-icon"><Check aria-hidden="true" /></span>
-            <h2 className="text-3xl font-semibold tracking-tight">Hunt complete</h2>
+        <section className="hunt-finish">
+          <Image src="/illustrations/finish-flag.webp" alt="" width={880} height={496} loading="eager" unoptimized />
+          <div className="grid justify-items-center gap-3 px-5 py-8 text-center sm:py-10">
+            <h2 className="section-heading">Hunt complete</h2>
             <p className="text-muted">{progress.verified} challenges verified. Your chosen route is complete.</p>
             <Link className="button mt-3" href="/my-hunts">View My Hunts</Link>
-          </section>
-        </div>
+          </div>
+        </section>
       </div>
     );
   }
 
   const { challenge, verified, total } = progress;
-  if (!challenge) return <div className="play-workspace mx-auto max-w-2xl">
+  if (!challenge) return <div className="mx-auto max-w-2xl">
     <LiveRefresh path={`challenge-runs/${runId}`} challengeId={challengeId} />
     <BackLink href="/my-hunts">My Hunts</BackLink>
     <PageHeading title={progress.title} />
@@ -142,15 +143,15 @@ export default async function PlayPage({ params, searchParams }: {
     <p className="hunt-feedback">{progress.closed ? 'The session has closed.' : 'No challenges are currently available.'}</p>
   </div>;
   return (
-    <div className="play-workspace mx-auto max-w-2xl">
+    <div className="mx-auto max-w-2xl">
       <LiveRefresh path={`challenge-runs/${runId}`} challengeId={challengeId} />
       <BackLink href="/my-hunts">My Hunts</BackLink>
       <PageHeading title={progress.title} />
 
-      <div className="mb-4 rounded-card border border-line bg-surface px-4 py-3 sm:mb-5 sm:px-6 sm:py-4">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
-          <span className="font-semibold">{challenge.optional ? 'Optional challenge' : 'Required challenge'}</span>
-          <StatusBadge tone="accent">{verified} verified</StatusBadge>
+      <div className="hunt-trail">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <span className="hunt-trail-label"><Waypoints aria-hidden="true" /> Hunt progress</span>
+          <span className="text-sm font-semibold">{verified} of {total} verified</span>
         </div>
         <progress aria-label="Challenges completed"
           className="hunt-progress"
@@ -158,10 +159,13 @@ export default async function PlayPage({ params, searchParams }: {
       </div>
 
       <ChallengeNavigation {...{ progress, runId }} selectedId={challenge.id} />
-      <SectionPanel title={challenge.title}>
+      <SectionPanel title={challenge.title} className="current-challenge">
         <div className="section-body grid gap-5 sm:py-6">
           <div className="grid gap-3">
-            <StatusBadge>{challengeTypes[challenge.type]}</StatusBadge>
+            <div className="flex flex-wrap gap-2">
+              <StatusBadge tone="accent">{challengeTypes[challenge.type]}</StatusBadge>
+              <StatusBadge>{challenge.optional ? 'Optional' : 'Required'}</StatusBadge>
+            </div>
             {challenge.type === 'CHOICE' && <p className="text-sm text-muted">Your choice permanently selects this route for the whole team.</p>}
             {challenge.type === 'COMPOSITE' && <div className="grid gap-2">
               <p className="text-sm font-medium">Evidence condition: {challenge.evidenceMode}{challenge.evidenceMode === 'N_OF_M' ? ` (${challenge.evidenceCount}, capped to the selected route)` : ''}</p>

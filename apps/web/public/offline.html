@@ -3,20 +3,21 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#20252b">
+    <meta name="theme-color" content="#2746cf">
     <title>Reconnect · Questera</title>
     <style>
       * { box-sizing: border-box; }
-      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); background: #fafbfc; color: #20252b; font-family: system-ui, sans-serif; }
-      main { width: 100%; max-width: 30rem; padding: 2rem; border: 1px solid #e5e8ec; border-radius: .875rem; background: white; }
-      .brand { color: #20252b; font-size: 1.25rem; font-weight: 700; }
-      h1 { margin-block: 1.5rem 1rem; font-size: 1.75rem; line-height: 1.2; }
-      p { color: #586873; line-height: 1.6; }
-      button, a { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; margin-top: .75rem; padding: .75rem 1rem; border: 0; border-radius: .5rem; font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
-      button { width: 100%; background: #20252b; color: white; }
-      button:hover { background: #363e47; }
-      a { width: 100%; color: #20252b; }
-      :focus-visible { outline: 2px solid #20252b; outline-offset: 3px; }
+      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); background: #f6f7ff; color: #171e3c; font-family: system-ui, sans-serif; }
+      main { width: 100%; max-width: 30rem; padding: clamp(1.25rem, 5vw, 2rem); border: 1px solid #dce1ef; border-top: .375rem solid #2746cf; border-radius: 1.25rem; background: white; box-shadow: 0 10px 24px #1824570a; }
+      .brand { display: inline-block; padding: .375rem .75rem; border-radius: .75rem; background: #fff0c7; color: #171e3c; font-size: 1.125rem; font-weight: 800; }
+      h1 { margin-block: 1.25rem .75rem; font-size: clamp(1.75rem, 5vw, 2.25rem); font-weight: 800; letter-spacing: -.04em; line-height: 1.1; }
+      p { color: #4c5671; line-height: 1.6; }
+      button, a { display: inline-flex; width: 100%; min-height: 2.75rem; align-items: center; justify-content: center; margin-top: .75rem; padding: .625rem 1rem; border: 1px solid transparent; border-radius: .75rem; font: inherit; font-weight: 650; text-align: center; text-decoration: none; cursor: pointer; }
+      button { background: #2746cf; color: white; }
+      button:hover { background: #2036a4; }
+      a { border-color: #7581a5; color: #2036a4; }
+      a:hover { background: #e8ecff; }
+      :focus-visible { outline: 2px solid #2746cf; outline-offset: 3px; }
     </style>
   </head>
   <body>

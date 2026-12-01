@@ -1,24 +1,37 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/bricolage-grotesque-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 @theme {
-  --color-accent: #087f80;
-  --color-accent-pressed: #086467;
-  --color-ink: #20252b;
-  --color-muted: #586873;
-  --color-canvas: #fafbfc;
-  --color-surface: #f3f5f7;
-  --color-tint: #e2f4f1;
-  --color-line: #e5e8ec;
-  --color-control: #a2b0bc;
-  --color-success: #17664d;
-  --color-success-surface: #e2f4eb;
-  --color-danger: #9b3229;
-  --color-danger-surface: #fdf0ed;
-  --color-warning: #775317;
-  --color-warning-surface: #f9f0d8;
-  --radius-card: .875rem;
-  --radius-control: .5rem;
-  --shadow-panel: 0 1px 3px #20252b04;
+  --font-display: "Bricolage Grotesque", ui-rounded, system-ui, sans-serif;
+  --color-accent: #2746cf;
+  --color-accent-pressed: #2036a4;
+  --color-ink: #171e3c;
+  --color-muted: #4c5671;
+  --color-canvas: #f6f7ff;
+  --color-surface: #f0f2fb;
+  --color-tint: #e8ecff;
+  --color-line: #dce1ef;
+  --color-control: #7581a5;
+  --color-success: #14604e;
+  --color-success-surface: #dff7eb;
+  --color-danger: #95283d;
+  --color-danger-surface: #ffebe9;
+  --color-warning: #6e4807;
+  --color-warning-surface: #fff0c7;
+  --color-coral: #bd3658;
+  --color-gold: #ffd76c;
+  --radius-card: 1.25rem;
+  --radius-control: .75rem;
+  --shadow-panel: 0 2px 4px #18245708, 0 10px 24px #1824570a;
+  --background-image-trail: repeating-linear-gradient(125deg, transparent 0 9px, #ffffff22 9px 11px), linear-gradient(90deg, var(--color-accent), #6345c6 55%, var(--color-coral));
 }
 
 @layer base {
@@ -29,6 +42,8 @@
   body {
     @apply bg-canvas font-sans text-ink antialiased;
   }
+
+  :is(h1, h2, h3) { font-family: var(--font-display); }
 
   :focus-visible {
     @apply outline-2 outline-offset-3 outline-accent;
@@ -41,11 +56,11 @@
 
 @layer components {
   .brand {
-    @apply inline-flex w-fit items-center gap-2.5 text-xl font-bold tracking-tight;
+    @apply inline-flex min-h-11 w-fit items-center gap-2.5 rounded-control font-display text-2xl font-extrabold tracking-tight;
   }
 
   .brand-mark {
-    @apply grid size-9 shrink-0 place-items-center rounded-control bg-ink text-white;
+    @apply grid size-10 shrink-0 place-items-center rounded-control bg-accent text-white;
   }
 
   .brand-mark svg {
@@ -86,7 +101,7 @@
   }
 
   .section-panel-heading {
-    @apply border-b border-line px-4 py-3.5 text-lg leading-snug font-semibold tracking-tight
+    @apply border-b border-line px-4 py-3.5 text-xl leading-snug font-bold tracking-tight
       wrap-break-word sm:px-5;
   }
 
@@ -103,7 +118,7 @@
       shadow-panel sm:flex-row sm:items-center sm:gap-4 sm:p-6;
   }
 
-  .empty-state h3 {
+  .empty-state-copy :is(h2, h3) {
     @apply text-base font-semibold;
   }
 
@@ -131,14 +146,6 @@
   .status-badge[data-tone="accent"] { @apply bg-tint text-accent-pressed; }
   .status-badge[data-tone="success"] { @apply bg-success-surface text-success; }
   .status-badge[data-tone="warning"] { @apply bg-warning-surface text-warning; }
-
-  .hunt-progress {
-    @apply block h-2 w-full overflow-hidden rounded-full bg-tint;
-  }
-
-  .hunt-progress::-webkit-progress-bar { @apply bg-tint; }
-  .hunt-progress::-webkit-progress-value { @apply bg-accent; }
-  .hunt-progress::-moz-progress-bar { @apply bg-accent; }
 
   .hunt-feedback {
     @apply rounded-control border border-danger/20 bg-danger-surface p-3 text-sm leading-relaxed
@@ -172,11 +179,11 @@
   }
 
   .button {
-    @apply border-transparent bg-ink text-white hover:bg-ink/85;
+    @apply border-transparent bg-accent text-white hover:bg-accent-pressed;
   }
 
   .button-secondary {
-    @apply border-line bg-white text-ink hover:border-control hover:bg-surface;
+    @apply border-control bg-white text-ink hover:bg-surface;
   }
 
   .icon-button {
@@ -204,17 +211,17 @@
   .page-heading-actions { @apply justify-between; }
 
   .page-heading h1 {
-    font-size: clamp(1.875rem, 3vw, 2.5rem);
-    font-weight: 650;
-    line-height: 1.08;
-    letter-spacing: -.05em;
+    font-size: clamp(2.375rem, 4vw, 3.75rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -.045em;
     overflow-wrap: anywhere;
   }
 
   .page-heading p { @apply mt-2 max-w-prose text-muted; }
 
   .section-heading {
-    @apply text-xl font-semibold tracking-tight;
+    @apply text-2xl font-bold tracking-tight;
   }
 
   .navigation {
@@ -229,7 +236,7 @@
 
   .nav-link {
     @apply m-1 flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-control
-      text-center text-xs leading-tight font-medium text-muted hover:bg-surface hover:text-ink;
+      text-center text-xs leading-tight font-semibold text-muted hover:bg-surface hover:text-ink;
   }
 
   .nav-link:focus-visible { outline-offset: -2px; }
@@ -238,6 +245,10 @@
 
   .header-account {
     @apply col-start-2 row-start-1 flex items-center justify-self-end gap-2;
+  }
+
+  .header-account > button {
+    @apply border border-line bg-surface text-accent hover:bg-tint;
   }
 
   .account-popover {
@@ -272,7 +283,7 @@
       position: sticky;
       top: 0;
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+      grid-template-rows: auto auto minmax(0, 1fr) auto auto;
       gap: 0;
       align-self: start;
       height: 100dvh;
@@ -285,7 +296,7 @@
     .sidebar-toggle {
       display: inline-grid;
       grid-column: 1;
-      grid-row: 5;
+      grid-row: 4;
       justify-self: end;
     }
 
@@ -295,8 +306,8 @@
     .navigation {
       position: static;
       grid-column: 1 / -1;
-      grid-row: 3;
-      margin-block: .5rem;
+      grid-row: 2;
+      margin-block: 2rem .5rem;
       padding: 0;
       border: 0;
       box-shadow: none;
@@ -312,7 +323,7 @@
     }
 
     .header-account {
-      @apply col-span-full row-start-6 justify-self-stretch border-t border-line pt-1;
+      @apply col-span-full row-start-5 justify-self-stretch border-t border-line pt-2;
     }
 
     .account-popover {
@@ -349,26 +360,42 @@
     @apply bg-tint font-semibold text-accent-pressed;
   }
 
-  .session-card {
-    @apply flex h-full min-w-0 flex-col rounded-card border border-line bg-white shadow-panel;
+  .hunt-card {
+    @apply flex h-full min-w-0 scroll-mt-4 flex-col rounded-card border border-line bg-white shadow-panel;
   }
 
-  .session-card-body { @apply grid gap-4 p-4 sm:p-5; }
-
-  .session-card h3 {
-    @apply text-lg leading-snug font-semibold tracking-tight wrap-break-word;
+  .hunt-card[data-active] {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 1px var(--color-accent), var(--shadow-panel);
   }
 
-  .session-meta { @apply grid gap-2 text-sm text-muted; }
+  .hunt-card-cover {
+    @apply aspect-[1.9] overflow-hidden rounded-t-card bg-tint;
+  }
 
-  .session-meta li {
+  .hunt-card-cover[data-cover="park-trail"] { background-color: var(--color-success-surface); }
+  .hunt-card-cover[data-cover="landmark-arch"] { background-color: var(--color-danger-surface); }
+  .hunt-card-cover[data-cover="compass"] { background-color: var(--color-warning-surface); }
+
+  .hunt-card-cover img { @apply h-full w-full object-cover; }
+
+  .hunt-card-body { @apply grid gap-4 p-4 sm:p-5; }
+  .hunt-card-body header { @apply grid gap-2; }
+
+  .hunt-card h3 {
+    @apply text-[1.375rem] leading-tight font-extrabold tracking-tight wrap-break-word;
+  }
+
+  .hunt-meta { @apply grid gap-2 text-sm text-muted; }
+
+  .hunt-meta li {
     @apply grid grid-cols-[1.125rem_minmax(0,1fr)] items-start gap-2.5 leading-relaxed wrap-break-word;
   }
 
-  .session-meta svg { @apply mt-0.5 size-[1.125rem] text-accent; }
+  .hunt-meta svg { @apply mt-0.5 size-[1.125rem] text-accent; }
 
-  .session-card-footer {
-    @apply mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-line
+  .hunt-card-footer {
+    @apply mt-auto flex flex-wrap items-center justify-between gap-3 rounded-b-card border-t border-line bg-canvas
       px-4 py-3 text-sm sm:px-5;
   }
 
@@ -388,27 +415,31 @@
   .sign-in-form :is(.cl-rootBox, .cl-cardBox) { @apply max-w-full; }
 }
 
-/* Role accents are the only workspace-specific theme values. */
 @layer components {
   .app-shell[data-workspace="gamemaster"] {
-    --color-accent: #7052cc;
-    --color-accent-pressed: #573aa9;
-    --color-tint: #f0ecfa;
+    --color-accent: #6338b6;
+    --color-accent-pressed: #4b278d;
+    --color-tint: #f0e8ff;
+    --color-canvas: #fbf9ff;
+    --color-surface: #f5f0fc;
+    background-color: var(--color-canvas);
+  }
+
+  [data-workspace="gamemaster"] .page-heading h1 {
+    font-size: clamp(2rem, 3.4vw, 3.125rem);
   }
 
   .app-content { min-width: 0; }
 
   .workspace-bar {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-end;
     align-items: center;
     gap: 1rem;
     padding: .875rem clamp(1rem, 3vw, 2.5rem);
     border-bottom: 1px solid var(--color-line);
     background: white;
   }
-
-  .workspace-caption { font-size: .875rem; color: var(--color-muted); }
 
   .workspace-switch {
     display: flex;
@@ -424,21 +455,37 @@
     align-items: center;
     gap: .5rem;
     padding: .5rem .875rem;
-    border-radius: .375rem;
+    border-radius: calc(var(--radius-control) - .25rem);
     font-size: .875rem;
-    font-weight: 500;
+    font-weight: 650;
     color: var(--color-muted);
   }
 
   .workspace-switch svg { width: 1rem; height: 1rem; }
-  .workspace-switch a[aria-current] { background: var(--color-tint); color: var(--color-accent-pressed); }
-  .sidebar-context { display: none; }
-  .eyebrow { font-size: .75rem; font-weight: 600; letter-spacing: .08em; }
+  .workspace-switch a:hover { background: var(--color-tint); color: var(--color-accent-pressed); }
+  .workspace-switch a[aria-current] { background: var(--color-accent); color: white; }
   .page-heading p { line-height: 1.7; }
-  .section-heading { font-size: 1.125rem; }
   .empty-state { border-style: dashed; padding-block: 2rem; }
-  .session-card { transition: border-color .15s ease; }
-  .session-card:hover { border-color: var(--color-control); }
+
+  .explore-heading {
+    @apply relative isolate overflow-hidden rounded-card bg-accent px-5 py-6 text-white sm:px-8 sm:py-8;
+  }
+
+  .explore-heading::before {
+    content: "";
+    z-index: -1;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: repeating-radial-gradient(ellipse at 92% 128%, transparent 0 17px, #ffffff17 18px 19px, transparent 20px 29px);
+    mask-image: linear-gradient(90deg, transparent 35%, black);
+  }
+
+  .explore-heading p { color: white; }
+
+  .explore-heading .button-secondary {
+    @apply border-white bg-white text-accent-pressed hover:border-tint hover:bg-tint focus-visible:outline-white;
+  }
 
   .discovery-tools { display: flex; flex-wrap: wrap; gap: .75rem; }
 
@@ -447,7 +494,7 @@
     flex: 1 1 14rem;
     align-items: center;
     gap: .75rem;
-    border: 1px solid var(--color-line);
+    border: 1px solid var(--color-control);
     border-radius: var(--radius-control);
     background: white;
     padding-inline: 1rem;
@@ -455,10 +502,11 @@
 
   .search-field svg, .format-filter > svg { width: 1.125rem; height: 1.125rem; color: var(--color-muted); flex-shrink: 0; }
   .search-field input { width: 100%; min-width: 0; min-height: 3rem; outline: none; }
+  .search-field input::placeholder { color: var(--color-muted); }
   .search-field:focus-within { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   .format-filter { display: flex; align-items: center; gap: .5rem; }
   .format-filter .form-field { min-height: 3rem; }
-  .hunt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 1rem; }
+  .hunt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: clamp(1rem, 2.2vw, 1.5rem); }
   .session-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--color-line); border-radius: var(--radius-card); background: white; }
   .session-metrics > div { padding: 1.5rem; gap: .5rem; }
   .session-metrics > div + div { border-left: 1px solid var(--color-line); }
@@ -475,37 +523,53 @@
   }
 
   .workspace-action:hover { border-color: var(--color-control); }
-  .workspace-action h2 { font-size: 1rem; font-weight: 600; }
+  .workspace-action h2 { font-size: 1.125rem; font-weight: 700; }
   .workspace-action p { margin-top: .35rem; color: var(--color-muted); font-size: .875rem; line-height: 1.6; }
-  .action-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex-shrink: 0; border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-muted); }
+  .action-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex-shrink: 0; border-radius: var(--radius-control); background: var(--color-tint); color: var(--color-accent-pressed); }
   .action-icon svg { width: 1.125rem; height: 1.125rem; }
-  .player-summary { display: flex; align-items: center; gap: 1rem; border-bottom: 1px solid var(--color-line); padding: 0 0 1.5rem; margin-bottom: 1.5rem; }
-  .player-summary > svg { width: 1.5rem; height: 1.5rem; color: var(--color-muted); }
-  .player-summary .eyebrow { color: var(--color-muted); }
-  .player-summary p { margin-top: .3rem; font-weight: 500; }
-  .player-summary p span { color: var(--color-muted); font-weight: 400; }
+  .player-summary { @apply mb-6 grid grid-cols-3 gap-2 sm:gap-4; }
+  .player-summary > div { @apply grid content-start gap-1 rounded-card bg-tint p-2.5 text-accent-pressed sm:p-4; }
+  .player-summary > div:nth-child(2) { @apply bg-warning-surface text-warning; }
+  .player-summary > div:nth-child(3) { @apply bg-success-surface text-success; }
+  .player-summary dt { @apply text-xs font-semibold sm:text-sm; }
+  .player-summary dd { @apply row-start-1 font-display text-3xl leading-none font-extrabold; }
+
+  .hunt-trail { @apply mb-4 grid gap-3 rounded-card bg-tint p-4 text-accent-pressed sm:mb-5 sm:px-5; }
+  .hunt-trail-label { @apply flex items-center gap-2 font-display text-lg font-bold; }
+  .hunt-trail-label svg { @apply size-7 shrink-0 rounded-full bg-gold p-1.5 text-ink; }
+  .hunt-progress { @apply block h-3 w-full appearance-none overflow-hidden rounded-full border border-control bg-white; }
+  .hunt-progress::-webkit-progress-bar { background: white; }
+  .hunt-progress::-webkit-progress-value {
+    border-radius: inherit;
+    background: var(--color-accent) var(--background-image-trail);
+  }
+  .hunt-progress::-moz-progress-bar {
+    border-radius: inherit;
+    background: var(--color-accent) var(--background-image-trail);
+  }
+  @media (forced-colors: active) {
+    .hunt-progress { appearance: auto; }
+  }
+
+  .hunt-finish { @apply overflow-hidden rounded-card border border-line bg-success-surface shadow-panel; }
+  .hunt-finish img { @apply aspect-[2.25] w-full object-cover object-[50%_42%]; }
+  .hunt-finish h2 { @apply text-3xl font-extrabold; }
+  .current-challenge .section-panel-heading { @apply rounded-t-card border-t-4 border-t-accent bg-tint; }
+  .current-challenge :is(summary, button, a) { scroll-margin-block-end: 1rem; }
   .challenge-navigation summary { cursor: pointer; min-height: 2.75rem; align-content: center; font-weight: 600; }
   .challenge-navigation summary span { margin-left: .5rem; font-size: .875rem; color: var(--color-muted); font-weight: 400; }
   .challenge-navigation li { min-height: 2.75rem; border-bottom: 1px solid var(--color-line); }
   .challenge-navigation a[aria-current="step"] { font-weight: 700; }
-  .play-workspace .section-panel-heading { font-size: 1.25rem; }
 
   @media (min-width: 48rem) {
-    .sidebar-context { display: grid; gap: .5rem; padding: 2rem .75rem .75rem; grid-row: 2; }
-    .sidebar-context .eyebrow { color: var(--color-muted); }
-    .sidebar-context strong { font-size: .875rem; font-weight: 600; }
     .app-main { padding: 2.5rem clamp(1.5rem, 3vw, 2.5rem) 3rem; max-width: 85rem; }
-    [data-sidebar-collapsed="true"] .sidebar-context { display: none; }
-    [data-sidebar-collapsed="true"] .navigation { grid-row: 2; margin-top: 2rem; }
   }
 
   @media (max-width: 47.999rem) {
     .workspace-bar { justify-content: center; padding: .5rem 1rem; }
-    .workspace-caption { display: none; }
     .workspace-switch { width: 100%; max-width: 24rem; }
     .workspace-switch a { flex: 1; justify-content: center; }
     .session-metrics > div { padding: 1rem .75rem; }
-    .player-summary p span { display: block; margin-top: .25rem; }
   }
 
   @media (prefers-reduced-motion: reduce) {

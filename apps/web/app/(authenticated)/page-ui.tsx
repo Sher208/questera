@@ -2,14 +2,15 @@ import Link from 'next/link';
 import type { ReactNode, Ref } from 'react';
 import type { LucideIcon } from 'lucide-react';
 
-export function PageHeading({ title, description, action, headingRef }: {
+export function PageHeading({ title, description, action, headingRef, className = '' }: {
   title: string;
   description?: string;
   action?: ReactNode;
   headingRef?: Ref<HTMLHeadingElement>;
+  className?: string;
 }) {
   return (
-    <header className={action ? 'page-heading page-heading-actions' : 'page-heading'}>
+    <header className={`page-heading ${action ? 'page-heading-actions' : ''} ${className}`}>
       <div className="min-w-0">
         <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{title}</h1>
         {description && <p>{description}</p>}
@@ -41,17 +42,18 @@ export function EmptyState({ children }: { children: ReactNode }) {
   return <p className="section-empty">{children}</p>;
 }
 
-export function EmptyCard({ icon: Icon, title, children, action }: {
+export function EmptyCard({ icon: Icon, title, children, action, heading: Heading = 'h3' }: {
   icon: LucideIcon;
   title: string;
   children: ReactNode;
   action?: ReactNode;
+  heading?: 'h2' | 'h3';
 }) {
   return (
     <div className="empty-state">
       <span className="empty-icon"><Icon aria-hidden="true" /></span>
       <div className="empty-state-copy min-w-0">
-        <h3>{title}</h3>
+        <Heading>{title}</Heading>
         <p>{children}</p>
       </div>
       {action}
