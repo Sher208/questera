@@ -164,7 +164,7 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
                     setDraft({ ...draft, progression, challenges: draft.challenges.map(item => ({ ...item,
                       unlock: progression === 'DEPENDENCY' ? item.unlock : { challengeIds: [], mode: 'ALL', count: 1 } })) });
                   }}>
-                    <option value="SEQUENTIAL">Sequential required challenges</option>
+                    <option value="SEQUENTIAL">Sequential order</option>
                     <option value="OPEN">Open exploration</option>
                     <option value="DEPENDENCY">Dependency unlocking</option>
                   </select>
@@ -272,7 +272,7 @@ function ExperienceLibrary({ cities, list, shareableSessions, open, headingRef }
           })}
         </ul>
       ) : (
-        <EmptyCard icon={Compass} title="Create your first experience" action={create('button')}>
+        <EmptyCard icon={Compass} heading="h2" title="Create your first experience" action={create('button')}>
           Add a story and challenges, then publish and schedule a session.
         </EmptyCard>
       )}

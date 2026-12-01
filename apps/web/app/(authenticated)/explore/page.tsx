@@ -3,7 +3,8 @@ import { redirect } from 'next/navigation';
 import type { Competition, Participation } from '@questera/contracts';
 import { CalendarDays, Compass, KeyRound, MapPin, Users } from 'lucide-react';
 import { gameRequest } from '../game-api';
-import { EmptyCard, PageHeading, StatusBadge } from '../page-ui';
+import { EmptyCard, PageHeading } from '../page-ui';
+import { HuntCard } from '../hunt-card';
 import { Discovery } from './discovery';
 import { SubmitButton } from '../submit-button';
 
@@ -40,6 +41,7 @@ export default async function Explore({ searchParams }: {
   return (
     <>
       <PageHeading
+        className="explore-heading"
         title="Explore"
         description="Discover real-world hunts and find your next adventure."
         action={(
@@ -61,8 +63,8 @@ export default async function Explore({ searchParams }: {
             Public hunts will appear here when hosts list them.
           </EmptyCard>
         ) : (
-          <Discovery items={sessions.map(session => ({ id: session.id, title: session.title, city: session.city,
-            format: session.format, card: <HuntCard session={session} /> }))} />
+          <Discovery items={sessions.map((session, index) => ({ id: session.id, title: session.title, city: session.city,
+            format: session.format, card: <PublicHuntCard session={session} eager={index === 0} /> }))} />
         )}
         {nextCursor && (
           <Link className="button-secondary justify-self-start" href={`/explore?after=${encodeURIComponent(nextCursor)}`}>More hunts</Link>
@@ -72,43 +74,34 @@ export default async function Explore({ searchParams }: {
   );
 }
 
-function HuntCard({ session }: { session: PublicSession }) {
+function PublicHuntCard({ session, eager }: { session: PublicSession; eager: boolean }) {
   const canRegister = !session.registered && session.registrationOpen && session.availableSeats > 0;
   const status = session.registered ? 'Registered'
     : canRegister ? 'Registration open' : session.registrationOpen ? 'Session full' : 'Registration closed';
   return (
-    <article className="session-card">
-
-      <div className="session-card-body">
-        <div className="grid gap-2">
-          <StatusBadge tone={session.registered || canRegister ? 'success' : 'neutral'}>{status}</StatusBadge>
-          <h3>{session.title}</h3>
-        </div>
-        <ul className="session-meta">
-          <li><MapPin aria-hidden="true" /><span>{session.meetingPoint} · {session.city}</span></li>
-          <li>
-            <CalendarDays aria-hidden="true" />
-            <span><time dateTime={session.startsAt}>{date.formatRange(new Date(session.startsAt), new Date(session.endsAt))}</time> IST</span>
-          </li>
-          <li>
-            <Users aria-hidden="true" />
-            <span>{session.format === 'TEAM' ? 'Team' : 'Solo'} · {session.competition === 'FASTEST_FINISH' ? 'Fastest finish' : 'Completion only'}</span>
-          </li>
-        </ul>
-      </div>
-      {session.registered && (
-        <footer className="session-card-footer">
-          <Link className="button-secondary" href={`/my-hunts#hunt-${session.id}`}>View in My Hunts</Link>
-        </footer>
-      )}
-      {canRegister && (
-        <footer className="session-card-footer">
+    <HuntCard sessionId={session.id} title={session.title} status={status} eager={eager}
+      tone={session.registered ? 'success' : canRegister ? 'accent' : session.registrationOpen ? 'warning' : 'neutral'}
+      footer={session.registered ? (
+        <Link className="button-secondary" href={`/my-hunts#hunt-${session.id}`}>View in My Hunts</Link>
+      ) : canRegister ? (
+        <>
           <p className="text-muted">{session.availableSeats} {session.availableSeats === 1 ? 'seat' : 'seats'} left</p>
           <form action={register.bind(null, session.id)}>
             <SubmitButton pendingLabel="Registering…">Register</SubmitButton>
           </form>
-        </footer>
-      )}
-    </article>
+        </>
+      ) : undefined}>
+      <ul className="hunt-meta">
+        <li><MapPin aria-hidden="true" /><span>{session.meetingPoint} · {session.city}</span></li>
+        <li>
+          <CalendarDays aria-hidden="true" />
+          <span><time dateTime={session.startsAt}>{date.formatRange(new Date(session.startsAt), new Date(session.endsAt))}</time> IST</span>
+        </li>
+        <li>
+          <Users aria-hidden="true" />
+          <span>{session.format === 'TEAM' ? 'Team' : 'Solo'} · {session.competition === 'FASTEST_FINISH' ? 'Fastest finish' : 'Completion only'}</span>
+        </li>
+      </ul>
+    </HuntCard>
   );
 }
