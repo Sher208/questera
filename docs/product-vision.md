@@ -4,6 +4,8 @@ Questera lets people create, host, discover and play real-world adventures witho
 
 Discovery should feel like a premium experience marketplace. Studio should let creators configure challenges through an approachable editor. Gameplay should be mobile-first and should support narrative, answers and evidence across different formats.
 
+Map adventures turn locations into scenes. A hunt opens with one destination, an arrival note and a clue the player can read before walking there. A stop can pair a story beat with a riddle, a photo or a GPS check. Verifying the required challenges at that stop reveals the next destination to everyone on the team. Challenge lists remain available for experiences that work best as a sequence of cards or an open set of tasks.
+
 Build the responsive web application first. Native Android will use the same backend when the responsive platform is functional.
 
 Players can install the web app to their home screen and open My Hunts directly. Account provides installation guidance and a browser install button when supported. Phase 9’s first increment provides a reconnect page when a full navigation fails. Hunt content, evidence submissions, GPS verification and live decisions require connectivity. Only server-confirmed progress is saved; the app does not queue offline submissions or keep private hunt pages for offline use.
