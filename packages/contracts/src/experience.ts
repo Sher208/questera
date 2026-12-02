@@ -6,6 +6,7 @@ const text = (max: number) => z.string().trim().max(max);
 export const coverUrlSchema = z.url({ protocol: /^https$/ }).max(2048);
 const modes = z.enum(['MANUAL', 'AUTOMATIC', 'ON_SUBMISSION']);
 const types = z.enum(['PHOTO', 'TEXT', 'NUMERIC', 'MULTIPLE_CHOICE', 'STORY', 'GPS', 'CHOICE', 'COMPOSITE']);
+const formats = z.enum(['CHALLENGE_LIST', 'MAP_ADVENTURE']);
 
 export const challengeConditionSchema = z.object({
   challengeIds: z.array(z.uuid()).max(30).default([]),
@@ -16,6 +17,13 @@ const emptyCondition = { challengeIds: [], mode: 'ALL' as const, count: 1 };
 
 const latitude = z.number().min(-90).max(90);
 const longitude = z.number().min(-180).max(180);
+const stopSchema = z.object({
+  id: z.uuid(),
+  title: text(120),
+  arrivalNote: text(1000),
+  latitude: latitude.optional(),
+  longitude: longitude.optional(),
+});
 const checkpointSchema = z.object({
   latitude: latitude.optional(),
   longitude: longitude.optional(),
@@ -37,6 +45,7 @@ export type LocationSubmission = z.infer<typeof locationSubmissionSchema>;
 
 export const challengeSchema = z.object({
   id: z.uuid(),
+  stopId: z.uuid().optional(),
   title: text(120),
   instructions: text(4000),
   type: types,
@@ -85,10 +94,14 @@ export const experienceDraftSchema = z.object({
   durationMinutes: z.number().int().min(0).max(1440),
   introduction: text(4000),
   instructions: text(4000),
+  format: formats.default('CHALLENGE_LIST'),
+  stops: z.array(stopSchema).max(30).default([]),
   progression: z.enum(['SEQUENTIAL', 'OPEN', 'DEPENDENCY']).default('SEQUENTIAL'),
   challenges: z.array(challengeSchema).max(30),
 }).refine((draft) => new Set(draft.challenges.map(({ id }) => id)).size === draft.challenges.length, {
   path: ['challenges'], message: 'Challenge identifiers must be unique.',
+}).refine((draft) => new Set(draft.stops.map(({ id }) => id)).size === draft.stops.length, {
+  path: ['stops'], message: 'Stop identifiers must be unique.',
 }).refine((draft) => new TextEncoder().encode(JSON.stringify(draft)).length <= 90_000, {
   message: 'This draft is too large. Shorten the descriptions or challenge instructions.',
 });
@@ -108,9 +121,39 @@ export const publicationSchema = experienceDraftSchema.superRefine((draft, ctx) 
   if (!draft.challenges.some(item => !item.optional && !item.branch)) {
     ctx.addIssue({ code: 'custom', path: ['challenges'], message: 'Add at least one required challenge outside a branch.' });
   }
+  const mapAdventure = draft.format === 'MAP_ADVENTURE';
+  const stopOrder = new Map(draft.stops.map((stop, index) => [stop.id, index]));
+  let previousStop = -1;
+  if (mapAdventure) {
+    if (draft.progression !== 'SEQUENTIAL') {
+      ctx.addIssue({ code: 'custom', path: ['progression'], message: 'Map adventures use sequential progression.' });
+    }
+    if (draft.stops.length < 2) ctx.addIssue({ code: 'custom', path: ['stops'], message: 'Add at least two stops.' });
+    draft.stops.forEach((stop, index) => {
+      const issue = (field: string, message: string) => ctx.addIssue({ code: 'custom', path: ['stops', index, field], message });
+      if (!stop.title) issue('title', 'Enter a stop title.');
+      if (!stop.arrivalNote) issue('arrivalNote', 'Enter an arrival note.');
+      if (stop.latitude === undefined || stop.longitude === undefined) issue('latitude', 'Place a pin or enter both coordinates.');
+      if (!draft.challenges.some(item => item.stopId === stop.id && !item.optional)) {
+        issue('challenges', 'Add at least one required challenge to this stop.');
+      }
+    });
+  } else if (draft.stops.length) {
+    ctx.addIssue({ code: 'custom', path: ['stops'], message: 'Stops require a map adventure.' });
+  }
   draft.challenges.forEach((item, index) => {
     const issue = (field: keyof typeof item, message: string) =>
       ctx.addIssue({ code: 'custom', path: ['challenges', index, field], message });
+    if (mapAdventure) {
+      const order = item.stopId === undefined ? undefined : stopOrder.get(item.stopId);
+      if (order === undefined) issue('stopId', 'Assign this challenge to a route stop.');
+      else if (order < previousStop) issue('stopId', 'Group challenges in route stop order.');
+      else previousStop = order;
+      if (item.type === 'CHOICE' || item.type === 'COMPOSITE') issue('type', 'Choose a supported map adventure challenge type.');
+      if (item.branch) issue('branch', 'Map adventures follow a single route.');
+    } else if (item.stopId) {
+      issue('stopId', 'Challenge lists do not use route stops.');
+    }
     if (!item.title) issue('title', 'Enter a challenge title.');
     if (!item.instructions) issue('instructions', 'Enter challenge instructions.');
     if (item.hints.some((hint) => !hint)) issue('hints', 'Fill in or remove empty hints.');
@@ -165,6 +208,7 @@ export const publicationSchema = experienceDraftSchema.superRefine((draft, ctx) 
 
 export type ExperienceDraft = z.infer<typeof experienceDraftSchema>;
 export type Challenge = z.infer<typeof challengeSchema>;
+export type AdventureStop = z.infer<typeof stopSchema>;
 export type StudioCity = { id: string; name: string; timeZone: string };
 export type StudioExperience = { id: string; revision: number; publishedVersion: number; draft: ExperienceDraft };
 export type StudioShareableSession = {

@@ -5,19 +5,20 @@ import { CheckpointEditor } from './checkpoint-editor';
 const types = { CHOICE: 'Route choice', COMPOSITE: 'Composite evidence', PHOTO: 'Photo', TEXT: 'Text', NUMERIC: 'Number', MULTIPLE_CHOICE: 'Multiple choice', STORY: 'Story card', GPS: 'GPS checkpoint' };
 const modes = { MANUAL: 'Manual review', AUTOMATIC: 'Automatic', ON_SUBMISSION: 'Approve on submission' };
 
-export function ChallengeEditor({ item, index, count, mapsKey, earlier, progression, change, move, remove }: {
+export function ChallengeEditor({ item, index, count, mapsKey, earlier, progression, mapAdventure, change, move, remove }: {
   item: Challenge;
   index: number;
   count: number;
   mapsKey?: string;
   earlier: Challenge[];
   progression: 'SEQUENTIAL' | 'OPEN' | 'DEPENDENCY';
+  mapAdventure?: boolean;
   change: (item: SetStateAction<Challenge>) => void;
   move: (offset: number) => void;
   remove: () => void;
 }) {
   return (
-    <fieldset className="studio-fields studio-challenge">
+    <fieldset className="studio-fields studio-challenge" id={`studio-challenge-${item.id}`} tabIndex={-1}>
       <legend>Challenge {index + 1}</legend>
       <label>Title<input className="form-field" maxLength={120} value={item.title} onChange={(event) => change({ ...item, title: event.target.value })} /></label>
       <label>Instructions<textarea className="form-field" maxLength={4000} value={item.instructions} onChange={(event) => change({ ...item, instructions: event.target.value })} /></label>
@@ -27,7 +28,8 @@ export function ChallengeEditor({ item, index, count, mapsKey, earlier, progress
           change({ ...item, type, mode: verificationModes(type)[0], answer: '', criteria: '', tolerance: 0,
             checkpoint: undefined, optional: type === 'CHOICE' ? false : item.optional, verification: { challengeIds: [], mode: 'ALL', count: 1 }, options: type === 'MULTIPLE_CHOICE' || type === 'CHOICE' ? ['', ''] : [] });
         }}>
-          {Object.entries(types).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          {Object.entries(types).filter(([type]) => !mapAdventure || (type !== 'CHOICE' && type !== 'COMPOSITE'))
+            .map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </label>
       <label>Verification
@@ -81,7 +83,7 @@ export function ChallengeEditor({ item, index, count, mapsKey, earlier, progress
           Optional challenge
         </label>}
         <p className="text-sm text-muted">Optional challenges earn points but are not required to finish. Players can return to them before finishing the hunt.</p>
-        <label>Route
+        {!mapAdventure && <label>Route
           <select className="form-field" value={item.branch?.challengeId ?? ''} onChange={event => {
             const source = earlier.find(candidate => candidate.id === event.target.value);
             change({ ...item, branch: source ? { challengeId: source.id, option: source.options[0] ?? '' } : null });
@@ -89,7 +91,7 @@ export function ChallengeEditor({ item, index, count, mapsKey, earlier, progress
             <option value="">All routes</option>
             {earlier.filter(candidate => candidate.type === 'CHOICE').map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.title || 'Untitled route choice'}</option>)}
           </select>
-        </label>
+        </label>}
         {item.branch && <label>Chosen option
           <select className="form-field" value={item.branch.option} onChange={event => change({ ...item, branch: { ...item.branch!, option: event.target.value } })}>
             {(earlier.find(candidate => candidate.id === item.branch?.challengeId)?.options ?? []).map((option, i) => <option key={i} value={option}>{option || 'Empty option'}</option>)}

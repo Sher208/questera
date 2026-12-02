@@ -576,3 +576,57 @@
     *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
   }
 }
+.adventure-layout {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container (min-width: 37rem) {
+  .adventure-layout { grid-template-columns: minmax(0, 3fr) minmax(13rem, 2fr); }
+}
+
+.adventure-stop-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .5rem .625rem;
+  border-radius: var(--radius-control);
+  text-align: left;
+  font-weight: 600;
+}
+
+.adventure-stop-button:hover,
+.adventure-stop-button[aria-pressed="true"] {
+  background: var(--color-tint);
+  color: var(--color-accent-pressed);
+}
+
+.adventure-pin {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 2px solid white;
+  border-radius: 50% 50% 50% .5rem;
+  background: var(--color-accent-pressed);
+  color: white;
+  box-shadow: 0 2px 8px #0005;
+  font-size: 1rem;
+  font-weight: 750;
+}
+
+.adventure-pin[data-selected="true"] { outline: 2px solid var(--color-accent-pressed); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .adventure-pin[data-revealed="true"] { animation: adventure-pin-reveal .42s ease-out both; }
+  @keyframes adventure-pin-reveal {
+    from { opacity: 0; transform: translateY(-.85rem) scale(.7); }
+    70% { transform: translateY(.12rem) scale(1.08); }
+    to { opacity: 1; transform: none; }
+  }
+}

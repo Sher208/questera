@@ -1,6 +1,6 @@
 'use client';
 
-import { coverUrlSchema, playerPreview, type Challenge, type ExperienceDraft, type StudioExperience, type StudioResponse } from '@questera/contracts';
+import { coverUrlSchema, playerPreview, progressionState, revealedRoute, type Challenge, type ExperienceDraft, type StudioExperience, type StudioResponse, type VerifiedChallenge } from '@questera/contracts';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef, useState, useTransition, type Ref, type SetStateAction } from 'react';
@@ -8,14 +8,16 @@ import type { saveStudio } from './actions';
 import { Compass, Pencil, Share2 } from 'lucide-react';
 import { EmptyCard, PageHeading, StatusBadge } from '../page-ui';
 import { ChallengeEditor } from './challenge-editor';
+import { blankChallenge, RouteEditor } from './route-editor';
+import { MapAdventure } from '../map-adventure';
+import type { MapConfig } from '../route-map';
 
-const steps = ['Basics', 'Location', 'Story', 'Challenges', 'Play details', 'Preview'];
-const blank = (cityId: string): ExperienceDraft => ({
+const blank = (cityId: string, format: ExperienceDraft['format']): ExperienceDraft => ({
   cityId, title: '', description: '', coverUrl: '', category: '', neighborhood: '', meetingPoint: '',
-  accessibility: '', safety: '', durationMinutes: 0, introduction: '', instructions: '', progression: 'SEQUENTIAL', challenges: [],
+  accessibility: '', safety: '', durationMinutes: 0, introduction: '', instructions: '', format, stops: [], progression: 'SEQUENTIAL', challenges: [],
 });
 
-export function Studio({ cities, experiences, shareableSessions, save, mapsKey }: StudioResponse & { save: typeof saveStudio; mapsKey?: string }) {
+export function Studio({ cities, experiences, shareableSessions, save, mapConfig }: StudioResponse & { save: typeof saveStudio; mapConfig: MapConfig }) {
   const [list, setList] = useState(experiences);
   const [selected, setSelected] = useState<StudioExperience>();
   const [draft, setDraft] = useState<ExperienceDraft>();
@@ -23,23 +25,33 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
   const [pending, startTransition] = useTransition();
   const [errors, setErrors] = useState<string[]>([]);
   const [status, setStatus] = useState('');
+  const [selectedStop, setSelectedStop] = useState<string>();
+  const [routeTarget, setRouteTarget] = useState<{ id: string }>();
   const libraryHeading = useRef<HTMLHeadingElement>(null);
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const focusTarget = useRef<typeof libraryHeading | null>(null);
   const editing = Boolean(draft);
+  const mapAdventure = draft?.format === 'MAP_ADVENTURE';
+  const steps = ['Basics', 'Location', 'Story', mapAdventure ? 'Route' : 'Challenges', 'Play details', 'Preview'];
 
   useEffect(() => {
     focusTarget.current?.current?.focus();
     focusTarget.current = null;
   }, [editing, step]);
 
-  const dirty = Boolean(draft && JSON.stringify(draft) !== JSON.stringify(selected?.draft ?? blank(cities[0]?.id ?? '')));
+  useEffect(() => {
+    if (step === 3 && routeTarget) document.getElementById(routeTarget.id)?.focus();
+  }, [routeTarget, step]);
 
-  function open(experience?: StudioExperience) {
+  const dirty = Boolean(draft && JSON.stringify(draft) !== JSON.stringify(selected?.draft ?? blank(cities[0]?.id ?? '', draft.format)));
+
+  function open(experience?: StudioExperience, format: ExperienceDraft['format'] = 'CHALLENGE_LIST') {
     focusTarget.current = editorHeading;
     setSelected(experience);
-    setDraft(experience?.draft ?? blank(cities[0]?.id ?? ''));
+    setDraft(experience?.draft ?? blank(cities[0]?.id ?? '', format));
+    setSelectedStop(undefined);
+    setRouteTarget(undefined);
     setStep(0);
     setErrors([]);
     setStatus('');
@@ -56,6 +68,7 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
 
   function goToStep(index: number) {
     if (index === step) return;
+    setRouteTarget(undefined);
     focusTarget.current = stepHeading;
     setStep(index);
   }
@@ -79,7 +92,7 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
     });
   }
 
-  function field(name: keyof Omit<ExperienceDraft, 'cityId' | 'durationMinutes' | 'challenges' | 'progression'>, label: string, maxLength: number, multiline = false) {
+  function field(name: keyof Omit<ExperienceDraft, 'cityId' | 'durationMinutes' | 'challenges' | 'progression' | 'format' | 'stops'>, label: string, maxLength: number, multiline = false) {
     if (!draft) return null;
     const props = {
       value: draft[name], maxLength,
@@ -112,6 +125,26 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
   }
 
   const version = selected?.publishedVersion;
+  function showError(error: string) {
+    if (!mapAdventure) return error;
+    if (error.startsWith('stops: ')) return <><button type="button" className="studio-text-action"
+      onClick={() => goToStep(3)}>Route</button> {error.slice('stops: '.length)}</>;
+    const path = /^(stops|challenges)\.(\d+)(?:\.\w+)*: (.*)$/.exec(error);
+    if (!draft || !path) return error;
+    const [, section, index, message] = path;
+    const challenge = section === 'challenges' ? draft.challenges[Number(index)] : undefined;
+    const stop = section === 'challenges' ? draft.stops.find(entry => entry.id === challenge?.stopId) : draft.stops[Number(index)];
+    if (!stop) return error;
+    const number = draft.stops.indexOf(stop) + 1;
+    const challengeNumber = challenge && draft.challenges.filter(item => item.stopId === stop.id).indexOf(challenge) + 1;
+    const label = `Stop ${number}${stop.title ? ` (${stop.title})` : ''}${challenge ? `, challenge ${challengeNumber}${challenge.title ? ` (${challenge.title})` : ''}` : ''}`;
+    return <><button type="button" className="studio-text-action" onClick={() => {
+      setSelectedStop(stop.id);
+      setStep(3);
+      setRouteTarget({ id: challenge ? `studio-challenge-${challenge.id}` : `studio-stop-${stop.id}` });
+    }}>{label}</button> {message}</>;
+  }
+
   return (
     <div className="studio">
       <button type="button" className="back-link" disabled={pending} onClick={close}>
@@ -157,7 +190,9 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
                 {field('meetingPoint', 'Meeting point', 500)}
               </>}
               {step === 2 && field('introduction', 'Story introduction', 4000, true)}
-              {step === 3 && <>
+              {step === 3 && mapAdventure && <RouteEditor draft={draft} config={mapConfig} selectedId={selectedStop}
+                select={setSelectedStop} change={setDraft} changeChallenge={changeChallenge} />}
+              {step === 3 && !mapAdventure && <>
                 <label>Progression
                   <select className="form-field" value={draft.progression} onChange={event => {
                     const progression = event.target.value as ExperienceDraft['progression'];
@@ -171,17 +206,13 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
                 </label>
                 <p className="text-sm text-muted">Sequential follows the required challenge order. Open exploration makes all applicable challenges available. Dependencies unlock challenges after verified evidence. Branch rules apply in every mode.</p>
                 {draft.challenges.map((item, index) => (
-                  <ChallengeEditor key={item.id} {...{ item, index, mapsKey }} count={draft.challenges.length} earlier={draft.challenges.slice(0, index)} progression={draft.progression}
+                  <ChallengeEditor key={item.id} {...{ item, index }} mapsKey={mapConfig.apiKey} count={draft.challenges.length} earlier={draft.challenges.slice(0, index)} progression={draft.progression}
                     change={(updated) => changeChallenge(item.id, updated)}
                     move={(offset) => moveChallenge(index, offset)}
                     remove={() => setDraft({ ...draft, challenges: draft.challenges.filter(({ id }) => id !== item.id) })} />
                 ))}
                 <button type="button" className="button-secondary justify-self-start" disabled={draft.challenges.length >= 30} onClick={() => setDraft({
-                  ...draft, challenges: [...draft.challenges, {
-                    id: crypto.randomUUID(), title: '', instructions: '', type: 'STORY', mode: 'ON_SUBMISSION',
-                    criteria: '', answer: '', options: [], tolerance: 0,
-                    hints: [], optional: false, branch: null, unlock: { challengeIds: [], mode: 'ALL', count: 1 }, verification: { challengeIds: [], mode: 'ALL', count: 1 }, rules: { maxAttempts: null, retryDelaySeconds: 0 },
-                  }],
+                  ...draft, challenges: [...draft.challenges, blankChallenge()],
                 })}>Add challenge</button>
               </>}
               {step === 4 && <>
@@ -192,9 +223,9 @@ export function Studio({ cities, experiences, shareableSessions, save, mapsKey }
                 {field('accessibility', 'Accessibility information (optional)', 2000, true)}
                 {field('safety', 'Safety information (optional)', 2000, true)}
               </>}
-              {step === 5 && <Preview draft={draft} city={cities.find(({ id }) => id === draft.cityId)?.name} />}
+              {step === 5 && <Preview draft={draft} mapConfig={mapConfig} city={cities.find(({ id }) => id === draft.cityId)?.name} />}
             </fieldset>
-            {errors.length > 0 && <ul role="alert" className="hunt-feedback mt-4 list-inside list-disc">{errors.map((error, index) => <li key={index}>{error}</li>)}</ul>}
+            {errors.length > 0 && <ul role="alert" className="hunt-feedback mt-4 list-inside list-disc">{errors.map((error, index) => <li key={index}>{showError(error)}</li>)}</ul>}
           </div>
           <footer className="studio-editor-footer">
             <p role="status">{pending ? 'Saving…' : dirty ? 'Unsaved changes' : status}</p>
@@ -216,11 +247,16 @@ function ExperienceLibrary({ cities, list, shareableSessions, open, headingRef }
   cities: StudioResponse['cities'];
   list: StudioExperience[];
   shareableSessions: StudioResponse['shareableSessions'];
-  open: (experience?: StudioExperience) => void;
+  open: (experience?: StudioExperience, format?: ExperienceDraft['format']) => void;
   headingRef: Ref<HTMLHeadingElement>;
 }) {
+  const [choosing, setChoosing] = useState(false);
+  const choices = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (choosing) choices.current?.focus();
+  }, [choosing]);
   const create = (className: string) => (
-    <button type="button" className={className} disabled={!cities.length} onClick={() => open()}>
+    <button type="button" className={className} disabled={!cities.length} onClick={() => setChoosing(true)}>
       <span aria-hidden="true">+</span> New experience
     </button>
   );
@@ -229,6 +265,13 @@ function ExperienceLibrary({ cities, list, shareableSessions, open, headingRef }
     <div className="studio">
       <PageHeading title="Studio" headingRef={headingRef} description="Turn your ideas into experiences. Publish when ready, then schedule a session."
         action={list.length > 0 && create('button')} />
+      {choosing && <section className="section-panel mb-4 grid gap-3 p-4">
+        <h2 className="section-heading" ref={choices} tabIndex={-1}>Choose an experience format</h2>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="button-secondary" onClick={() => open(undefined, 'CHALLENGE_LIST')}>Challenge list</button>
+          <button type="button" className="button-secondary" onClick={() => open(undefined, 'MAP_ADVENTURE')}>Map adventure</button>
+        </div>
+      </section>}
       {!cities.length && <p className="hunt-feedback mt-4" role="status">Studio requires an enabled city before you can start a draft.</p>}
       {list.length ? (
         <ul className="studio-library">
@@ -280,7 +323,7 @@ function ExperienceLibrary({ cities, list, shareableSessions, open, headingRef }
   );
 }
 
-function Preview({ draft, city }: { draft: ExperienceDraft; city?: string }) {
+function Preview({ draft, city, mapConfig }: { draft: ExperienceDraft; city?: string; mapConfig: MapConfig }) {
   const preview = playerPreview(draft);
   const cover = coverUrlSchema.safeParse(preview.coverUrl);
   return (
@@ -294,6 +337,7 @@ function Preview({ draft, city }: { draft: ExperienceDraft; city?: string }) {
           <div key={label}><dt className="font-semibold">{label}</dt><dd className="whitespace-pre-wrap">{value}</dd></div>
         ))}
       </dl>
+      {draft.format === 'MAP_ADVENTURE' ? <RoutePreview draft={draft} config={mapConfig} /> : <>
       <p className="text-sm text-muted">Progression: {preview.progression.toLowerCase()}</p>
       <ol className="grid gap-3">
         {preview.challenges.map((item, index) => (
@@ -308,7 +352,42 @@ function Preview({ draft, city }: { draft: ExperienceDraft; city?: string }) {
             {item.options.length > 0 && <ul className="list-disc pl-5">{item.options.map((option, i) => <li key={i}>{option}</li>)}</ul>}
           </li>
         ))}
-      </ol>
+      </ol></>}
     </article>
   );
+}
+
+function RoutePreview({ draft, config }: { draft: ExperienceDraft; config: MapConfig }) {
+  const [attempts, setAttempts] = useState<VerifiedChallenge[]>([]);
+  const [selected, setSelected] = useState<string>();
+  const [reset, setReset] = useState(0);
+  const state = progressionState(draft, attempts);
+  const stops = revealedRoute(draft, state.states);
+  const current = stops.at(-1);
+  const link = stops.flatMap(stop => stop.challenges).find(item => item.id === selected && item.status === 'AVAILABLE') ??
+    current?.challenges.find(item => item.status === 'AVAILABLE' && !item.optional) ??
+    current?.challenges.find(item => item.status === 'AVAILABLE');
+  const clue = draft.challenges.find(item => item.id === link?.id);
+  return <div className="grid gap-4">
+    <button type="button" className="button-secondary justify-self-start" onClick={() => {
+      setAttempts([]);
+      setSelected(undefined);
+      setReset(value => value + 1);
+    }}>Reset</button>
+    <MapAdventure key={reset} config={config} stops={stops} clue={clue} selectChallenge={setSelected}>
+      {clue && <section className="studio-preview-challenge grid gap-3">
+        <h4 className="font-semibold">{clue.title || 'Untitled challenge'}</h4>
+        <p className="whitespace-pre-wrap">{clue.instructions}</p>
+        {clue.options.length > 0 && <ul className="list-disc pl-5">{clue.options.map((option, index) => <li key={index}>{option}</li>)}</ul>}
+        {clue.hints.length > 0 && <details><summary>Hints</summary><ul className="list-disc pl-5">
+          {clue.hints.map((hint, index) => <li key={index}>{hint}</li>)}
+        </ul></details>}
+        <button type="button" className="button justify-self-start" onClick={() => {
+          setAttempts(items => [...items, { challengeId: clue.id, answer: null, status: 'APPROVED' }]);
+          setSelected(undefined);
+        }}>Simulate verification</button>
+      </section>}
+    </MapAdventure>
+    {state.canFinish && <p role="status" className="hunt-feedback">All required challenges verified.</p>}
+  </div>;
 }

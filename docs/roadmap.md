@@ -33,6 +33,15 @@ Phase 8 is implemented. Studio supports ordered hints, retry limits, optional ch
 
 Phase 9 is in progress. PWA installation uses a web manifest, regular and maskable icons, an Account install panel and a production service worker with a public reconnect page. Gameplay remains online and private responses never enter the worker cache. See [PWA setup and verification](pwa.md). Field validation, representative performance measurement, the broader security review, production deployment and monitoring remain outstanding. Earlier real-storage and Bengaluru field checks are still release requirements.
 
+## Map adventures
+
+1. **Guided trail and field pilot.** Studio supports an ordered route with multiple challenges per stop. Play reveals pins as required work is verified. For the private pilot, author *The Missing Seed Ledger* as a three-stop Lalbagh hunt. Open with a riddle near the Glass House, follow with a puzzle and host-reviewed photo near the Bandstand, and resolve the case with a deduction near the lake. Walk the public paths before choosing exact pins and arrival notes. [Karnataka Tourism Bengaluru guide](https://karnatakatourism.org/wp-content/uploads/2024/09/SYA-Theme-Brochure-1.pdf)
+2. **Forks and optional stops.** Use the pilot to identify confusing navigation and progress cues. Let Gamemasters reveal several destinations at once, allow players to choose their visit order, and support routes that rejoin.
+3. **Murder mysteries.** Add evidence collection, witness interviews, a case journal and a final accusation. Stops carry the interactions for each scene.
+4. **Camera-based AR.** Add an optional camera interaction at a revealed stop and provide an equivalent clue for players who decline access. Consider fully virtual hunts as a separate future format.
+
+Follow [map adventure verification](setup.md#map-adventure-verification) before wider rollout.
+
 ## Gamemaster workspace
 
 Player and Gamemaster navigation now use separate workspaces on the same account. Gamemaster Overview shows upcoming and active hunts and sessions with an open review period. Each hosted session has Setup, Review, Roster and Activity views, with Results for ranked hunts. Setup brings timing, sharing and reference photos together. Player check-in and host announcements are future host tools.

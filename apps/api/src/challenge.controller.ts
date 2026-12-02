@@ -5,7 +5,7 @@ import {
   HttpException, HttpStatus, InternalServerErrorException, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req, Sse, StreamableFile,
 } from '@nestjs/common';
 import {
-  experienceDraftSchema, locationSubmissionSchema, type Challenge, type ExperienceDraft, type LocationSubmission,
+  experienceDraftSchema, locationSubmissionSchema, revealedRoute, type Challenge, type ExperienceDraft, type LocationSubmission, type RunProgress,
 } from '@questera/contracts';
 import { DatabaseService } from './database.service.js';
 import type { ChallengeRun, GameSession, LocationResult, Prisma } from './generated/prisma/client.js';
@@ -82,32 +82,37 @@ export class ChallengeController {
     @Headers('authorization') auth: string | undefined,
     @Param('runId', ParseUUIDPipe) runId: string,
     @Query('challengeId', new ParseUUIDPipe({ optional: true })) selectedId?: string,
-  ) {
-    return this.withRun(auth, runId, async (tx, run, draft, session) => {
+  ): Promise<RunProgress> {
+    return this.withRun<RunProgress>(auth, runId, async (tx, run, draft, session, playerId) => {
       const state = await runProgression(tx, run, draft);
-      const summary = { title: draft.title, total: draft.challenges.length, sessionId: run.sessionId };
+      const summary = { title: draft.title, total: draft.challenges.length, sessionId: run.sessionId, format: draft.format };
       if (session?.cancelledAt) return { ...summary, cancelled: true };
-      const challenges = draft.challenges.flatMap(item => {
+      const revealedStops = revealedRoute(draft, state.states, id => state.approvedBy.get(id) === playerId);
+      const isMap = draft.format === 'MAP_ADVENTURE';
+      const challenges = isMap ? revealedStops.flatMap(stop => stop.challenges) : draft.challenges.flatMap(item => {
         const status = state.states.get(item.id)!;
         // Locked and unchosen routes expose neither their titles nor clues.
         return status === 'LOCKED' || status === 'EXCLUDED' ? [] : [{ id: item.id, title: item.title, optional: item.optional, status }];
       });
       const canFinish = state.canFinish && ![...state.states.values()].includes('PENDING_REVIEW');
-      const base = { ...summary, cancelled: false as const, verified: state.completed.size, challenges, canFinish };
+      const now = new Date();
+      const closed = session !== null && now >= session.endsAt;
+      const base = { ...summary, cancelled: false as const, verified: state.completed.size, challenges, canFinish, closed, revealedStops };
       if (run.completedAt) return { ...base, completed: true, challenge: null };
-      const selectable = draft.challenges.filter(item => ['AVAILABLE', 'PENDING_REVIEW'].includes(state.states.get(item.id)!));
-      const challenge = selectable.find(item => item.id === selectedId) ?? selectable.find(item => !item.optional) ?? selectable[0];
-      if (!challenge) return { ...base, completed: false, challenge: null, closed: !!session && new Date() >= session.endsAt };
+      const selectable = challenges.filter(item => item.status !== 'COMPLETED');
+      const link = selectable.find(item => item.id === selectedId) ?? selectable.find(item => !item.optional) ??
+        (isMap ? revealedStops.at(-1)?.challenges.find(item => item.status !== 'COMPLETED') : selectable[0]);
+      const challenge = link && draft.challenges.find(item => item.id === link.id);
+      if (!challenge) return { ...base, completed: false, challenge: null };
       const pending = await tx.challengeAttempt.findFirst({
         where: { runId, challengeId: challenge.id, status: 'PENDING' },
         select: { id: true },
       });
       const rejected = await tx.challengeAttempt.findFirst({
-        where: { runId, challengeId: challenge.id, status: 'REJECTED', reviewedAt: { not: null } },
-        orderBy: [{ reviewedAt: 'desc' }, { id: 'desc' }],
-        select: { id: true, feedback: true },
+        where: { runId, challengeId: challenge.id, status: 'REJECTED' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: { id: true, feedback: true, reviewedAt: true },
       });
-      const now = new Date();
       const reviewExpired = !!pending && !!session && now >= reviewEndsAt(session);
       const [attempts, reveals] = await Promise.all([
         challengeRetryPolicy(tx, runId, challenge, now),
@@ -117,10 +122,11 @@ export class ChallengeController {
         ...base,
         completed: false,
         rejectionFeedback: pending ? null : rejected?.feedback ?? null,
-        rejectedAttemptId: rejected?.id ?? null,
-        closed: session !== null && now >= session.endsAt,
+        rejectedAttemptId: rejected?.reviewedAt ? rejected.id : null,
+        incorrectAnswer: !pending && !!rejected && challenge.mode === 'AUTOMATIC' && challenge.type !== 'GPS',
         challenge: {
           id: challenge.id,
+          ...(isMap && { stopId: challenge.stopId }),
           title: challenge.title,
           instructions: challenge.instructions,
           type: challenge.type,

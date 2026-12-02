@@ -1,58 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { Challenge } from '@questera/contracts';
 
-type Point = { lat: number; lng: number };
-type MapView = {
-  addListener(event: 'click', listener: (event: { latLng: { toJSON(): Point } | null }) => void): { remove(): void };
-  panTo(point: Point): void;
-};
-type Circle = {
-  setMap(map: MapView | null): void;
-  setCenter(point: Point): void;
-  setRadius(radius: number): void;
-};
-type Maps = {
-  Map: new (element: HTMLElement, options: { center: Point; zoom: number; clickableIcons: boolean; streetViewControl: boolean }) => MapView;
-  Circle: new (options: { clickable: boolean; strokeColor: string; fillColor: string; fillOpacity: number }) => Circle;
-};
-type MapsWindow = Window & {
-  google?: { maps: { importLibrary(name: 'maps'): Promise<Maps> } };
-  questeraMapsReady?: () => void;
-  gm_authFailure?: () => void;
-};
-
-let mapsPromise: Promise<Maps> | undefined;
-let authFailed = false;
-const mapAuthEvent = 'questera-maps-auth-failed';
-const bengaluru = { lat: 12.9716, lng: 77.5946 };
-
-function loadMaps(apiKey: string) {
-  mapsPromise ??= new Promise((resolve, reject) => {
-    const mapsWindow = window as MapsWindow;
-    const script = document.createElement('script');
-    const timeout = window.setTimeout(() => reject(new Error('Google Maps timed out.')), 15_000);
-    mapsWindow.questeraMapsReady = () => {
-      window.clearTimeout(timeout);
-      const maps = mapsWindow.google?.maps;
-      if (maps) void maps.importLibrary('maps').then(resolve, reject);
-      else reject(new Error('Google Maps is unavailable.'));
-    };
-    mapsWindow.gm_authFailure = () => {
-      authFailed = true;
-      window.clearTimeout(timeout);
-      reject(new Error('Google Maps could not authorize this site.'));
-      window.dispatchEvent(new Event(mapAuthEvent));
-    };
-    script.onerror = () => {
-      window.clearTimeout(timeout);
-      reject(new Error('Google Maps could not load.'));
-    };
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&v=quarterly&loading=async&callback=questeraMapsReady`;
-    script.async = true;
-    document.head.append(script);
-  });
-  return mapsPromise;
-}
+import { authFailed, bengaluru, loadMaps, mapAuthEvent, mapPoint, type MapView, type Point, type Circle } from '../google-maps';
 
 export function CheckpointMap({ apiKey, checkpoint, select }: {
   apiKey: string;
@@ -64,7 +13,7 @@ export function CheckpointMap({ apiKey, checkpoint, select }: {
   const [view, setView] = useState<{ map: MapView; circle: Circle }>();
   const [failed, setFailed] = useState(false);
   const onSelect = useEffectEvent(({ lat, lng }: Point) => select({ latitude: lat, longitude: lng }));
-  const getCenter = useEffectEvent(() => checkpointPoint(latitude, longitude) ?? bengaluru);
+  const getCenter = useEffectEvent(() => mapPoint(latitude, longitude) ?? bengaluru);
 
   useEffect(() => {
     const container = element.current;
@@ -98,13 +47,13 @@ export function CheckpointMap({ apiKey, checkpoint, select }: {
   }, [apiKey]);
 
   useEffect(() => {
-    const point = checkpointPoint(latitude, longitude);
+    const point = mapPoint(latitude, longitude);
     if (point) view?.map.panTo(point);
   }, [view, latitude, longitude]);
 
   useEffect(() => {
     if (!view) return;
-    const point = checkpointPoint(latitude, longitude);
+    const point = mapPoint(latitude, longitude);
     if (!point || radiusMeters === undefined || radiusMeters < 1 || radiusMeters > 1000) {
       view.circle.setMap(null);
       return;
@@ -122,9 +71,4 @@ export function CheckpointMap({ apiKey, checkpoint, select }: {
       <div ref={element} hidden={failed} className="h-72 w-full rounded-xl border border-line" aria-label="Checkpoint map" />
     </div>
   );
-}
-
-function checkpointPoint(latitude?: number, longitude?: number) {
-  if (latitude === undefined || longitude === undefined || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
-  return { lat: latitude, lng: longitude };
 }
