@@ -43,7 +43,7 @@ See [the API example](../apps/api/.env.example). Use independent values and serv
 
 `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and Clerk’s public sign-in and redirect settings are build-time browser configuration. `CLERK_SECRET_KEY` is server-only runtime configuration. `API_BASE_URL` is the server-only HTTP(S) origin and is read at request time. Set `APP_ENV=production` or `staging` for deployed builds and runtime. The API origin must be explicit and HTTPS in those environments. Changing backend hosts behind the API domain requires no frontend rebuild. Frontend hosting uses Node for SSR, server actions, route handlers and Clerk's Next proxy. Standalone output embeds traced workspace dependencies, and the image copies public and static assets. Keep streaming enabled at the proxy. If using Next image optimization or shared ISR after scaling out, review per-host Next cache behavior.
 
-`GOOGLE_MAPS_BROWSER_KEY` is optional web runtime configuration. Questera delivers the restricted key to authenticated Studio browsers. Set it in the web deployment environment, using a different key for each environment. Coordinate entry and browser geolocation work with the key unset. See [Google Maps setup](setup.md#google-maps-setup).
+`GOOGLE_MAPS_BROWSER_KEY` is optional web runtime configuration. Questera delivers the restricted key to authenticated Studio and Map Adventure Play browsers. Set it in the web deployment environment, using a different key for each environment. Set `GOOGLE_MAPS_MAP_ID` to a JavaScript map ID for route pins. Coordinate entry, browser geolocation and the player stop list work with the map configuration unset. See [Google Maps setup](setup.md#google-maps-setup).
 
 ## PostgreSQL and PostGIS
 

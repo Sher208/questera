@@ -14,7 +14,7 @@ As the product grows, NestJS remains a modular monolith and owns application aut
 
 Next.js serves Studio at `/studio`. Its Server Actions relay draft saves and publication to NestJS with the current Clerk session. The versioned API uses `GET /api/v1/studio` to return enabled cities and the caller’s experiences, and `POST /api/v1/studio` to save or publish a draft. Both responses use private, no-store caching. The API derives ownership from the authenticated internal user.
 
-PostgreSQL stores city configuration, the current experience draft and numbered publication snapshots. The draft and snapshot use JSONB to preserve challenge order and type-specific configuration. Saves include the draft revision, which the API checks alongside ownership in the update. Publication validates the complete draft and creates a snapshot in the same transaction as the revision and version increment. Future sessions can reference the composite experience/version key.
+PostgreSQL stores city configuration, the current experience draft and numbered publication snapshots. The draft and snapshot use JSONB to preserve format, stop order, challenge order and type-specific configuration. Saves include the draft revision, which the API checks alongside ownership in the update. Publication validates the complete draft and creates a snapshot in the same transaction as the revision and version increment. Sessions reference the composite experience/version key.
 
 Studio’s author-only preview uses a projection that omits expected answers, tolerance, reviewer criteria and GPS checkpoint settings. Drafts and snapshots remain behind author authorization. Cover images use optional public HTTPS URLs loaded by the browser. Gameplay, session discovery and private media uploads enter in later phases.
 
@@ -64,7 +64,7 @@ Administrator authorization uses the internal user role. Unlisting removes an op
 
 ## Phase 8 hints and retry policies
 
-Challenge drafts and immutable publication snapshots include `hints` (up to five strings, each at most 1,000 characters) and `rules.maxAttempts` (null for unlimited, otherwise 1–1,000) plus `rules.retryDelaySeconds` (0–3,600). Existing snapshots parse with no hints, unlimited attempts and no configured wait. An incomplete hint can be saved in a draft but must be filled or removed before publication. Studio preview exposes hint counts and retry settings, with no hint text or private verification configuration.
+Challenge drafts and immutable publication snapshots include `hints` (up to five strings, each at most 1,000 characters) and `rules.maxAttempts` (null for unlimited, otherwise 1–1,000) plus `rules.retryDelaySeconds` (0–3,600). Existing snapshots parse with no hints, unlimited attempts and no configured wait. An incomplete hint can be saved in a draft but must be filled or removed before publication. The Challenge List preview shows hint counts and retry settings. The interactive map preview lets the author read the draft's hints on the selected clue.
 
 `POST /api/v1/challenge-runs/:runId/hints` takes `{ challengeId, index }`, using a zero-based index. Participant authorization and the session/run locks used by submissions protect reveals. New reveals require an active challenge and an active session, and must follow the saved order. `ChallengeHintReveal` stores one row per run/challenge/index with the revealing user and server timestamp. Replaying a reveal returns its saved hint, including after advancing or session close. Progress reads expose the current challenge's revealed hints and total count; unrevealed text stays private. A team shares its run's reveals. Hints have no effect on scoring or completion.
 
@@ -85,6 +85,16 @@ Progression derives completed IDs, pending review and route decisions from commi
 Optional challenges and composite completions each earn one point. Excluded routes and unrevealed hints earn none. Fastest-finish keeps the existing points-first ranking and uses kickoff-to-completion elapsed time to break finisher ties. Hosts should author comparable route lengths for ranked hunts. There are no hint penalties or inventory rewards in this milestone.
 
 `GET /api/v1/challenge-runs/:runId?challengeId=<UUID>` selects an available or pending challenge without changing shared state; unavailable IDs fall back to an authorized available challenge. Locked and excluded cards expose neither titles nor instructions. Completed cards expose titles and completion only. The selected composite's evidence list exposes completion indicators and authorized titles, with a generic label for locked evidence. The SSE endpoint accepts the same optional query; Next.js forwards it so non-default challenges refresh hints, feedback and cooldowns correctly. The host roster summarizes multiple open challenges instead of indexing by completed count. No new provider, dependency or persistence table is needed beyond the hints migration: snapshots and attempts already persist these rules and decisions.
+
+## Map adventures
+
+Studio chooses the experience `format` at creation. `CHALLENGE_LIST` is the default when older snapshots omit the field. A `MAP_ADVENTURE` stores ordered `stops` in the draft and publication JSONB. Each stop has its own UUID, title, arrival note and pin coordinates. Challenges reference it with `stopId`. Publication requires at least two complete stops, each with a required challenge. Challenges must be grouped in stop order and use sequential progression. The migration fills in the format and stop array on existing drafts. Published snapshots keep their original contents and session version references.
+
+The authenticated Play endpoint derives `revealedStops` from the committed attempts under the same locks used for submissions and host review. Its response contains the revealed prefix of the route and the available, pending and verified challenge links for those stops. Only an authorized selected clue carries instructions and revealed hints. Future stops, locked challenges, answers and GPS verification coordinates stay on the API. Participants can see each pin's coordinates once revealed. GPS checkpoints use separate coordinates for verification.
+
+Play refreshes through the existing run event stream. It centers on the latest stop and keeps completed stops selectable. The mounted player layout announces and animates newly revealed pins. Initial loads show saved progress immediately. Studio's interactive preview uses the same layout and progression policy with simulated approvals held in browser state.
+
+The Studio route editor and Play share the existing Google Maps loader. Advanced Markers use the configured JavaScript map ID. A stop list and Google Maps walking links remain available if the embedded map fails, and Studio can place pins by entering coordinates. GPS verification remains a separate server-side challenge.
 
 ## Progressive web app
 

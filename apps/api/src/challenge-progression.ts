@@ -6,9 +6,12 @@ import type { ChallengeRun, Prisma } from './generated/prisma/client.js';
 export async function runProgression(tx: Prisma.TransactionClient, run: ChallengeRun, draft: ExperienceDraft) {
   const attempts = await tx.challengeAttempt.findMany({
     where: { runId: run.id, status: { in: ['APPROVED', 'PENDING'] } },
-    select: { challengeId: true, answer: true, status: true },
+    select: { challengeId: true, answer: true, status: true, submittedById: true },
   });
-  return progressionState(draft, attempts);
+  return {
+    ...progressionState(draft, attempts),
+    approvedBy: new Map(attempts.filter(item => item.status === 'APPROVED').map(item => [item.challengeId, item.submittedById])),
+  };
 }
 
 export async function requireAvailable(tx: Prisma.TransactionClient, run: ChallengeRun, draft: ExperienceDraft, challengeId: string) {
