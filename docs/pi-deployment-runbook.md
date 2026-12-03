@@ -44,7 +44,7 @@ Set `repository` to the actual GitHub owner and repository. Keep `preview_slots`
 
 ## 3. Bring up preview slot 1 by hand
 
-1. In **Tailscale admin console → Services**, define `questera-preview-1` for `tcp:443`. Assign the Pi a service-host tag and grant the intended testers access to the service. Copy the Service's full HTTPS origin.
+1. In the Tailscale admin console, open **Services → Advertise → Define a Service**. Add `questera-preview-1` with port `tcp:443`. The Pi needs a tag-based identity to host the service. Assign its host tag in **Machines**, grant the intended testers access to the service, and copy the full HTTPS origin.
 2. Install [the preview env example](../deploy/.env.preview.example) as `/etc/questera-deploy/questera-preview-1/.env` with mode 0600. Set `DB_IMAGE` to the shared PostGIS digest and set `API_IMAGE`, `MIGRATE_IMAGE` and `WEB_IMAGE` to the three preview digests. Generate independent hex values with `openssl rand -hex 32` for `POSTGRES_PASSWORD`, `LOCAL_S3_ACCESS_KEY` and `LOCAL_S3_SECRET_KEY`.
 3. Create `api.env` and `web.env` in the slot directory, with mode 0600. Use the matching preview Clerk publishable/secret keys, set `AUTH_PROVIDER=clerk` and `AUTH_ISSUER` in the API, and set `CLERK_AUTHORIZED_PARTIES` to the exact preview HTTPS origin without a trailing slash. The stack supplies the private database, storage and API addresses. [API env example](../apps/api/.env.example) · [Web env example](../apps/web/.env.local.example)
 4. Run the following from an administrator shell. Only the slot's web port is published on loopback. Then configure and approve the Tailscale endpoint. [Tailscale Services](https://tailscale.com/docs/features/tailscale-services)
