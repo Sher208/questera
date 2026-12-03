@@ -1,0 +1,12 @@
+name: Preview close signal
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  signal:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo 'Pull request closed. Preview reconciliation runs next.'

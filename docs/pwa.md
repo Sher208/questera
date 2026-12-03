@@ -63,7 +63,7 @@ Native OS installation/launch was not verified: this Chromium version lacks the 
 | Gate | Evidence required |
 | --- | --- |
 | Device and field validation | Install on Pixel 8 using HTTPS, exercise real GPS and Maps in Bengaluru, cover connectivity loss, photo evidence and a two-account host/player walkthrough. Verify iOS home-screen installation separately. |
-| Real storage | Complete the QA private-photo walkthrough, authorization checks, retention verification and storage restart check in [deployment](deployment.md). |
+| Real storage | Complete the [private-photo walkthrough](setup.md#phase-5-walkthrough) and verify access controls and retention with the storage used for release. |
 | Performance | Measure production-build Explore, My Hunts, Play and Live on representative mobile hardware/network and record LCP, CLS and INP or a clearly labeled lab interaction substitute. Record SSE load and API/database latency at the intended session size. |
 | Security review | Review provider configuration, production authorization and private media, ingress/cache behavior, TLS, rate limits, web headers, dependency advisories and session timing invariants. Verify Clerk and Maps compatibility before expanding the document CSP. |
 | Deployment and recovery | Apply migrations to the intended environment, deploy web/API/database/storage, complete smoke checks and record image digests, rollback and an off-site restore drill. |

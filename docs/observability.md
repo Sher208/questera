@@ -7,10 +7,10 @@ Questera uses `@questera/observability` for application logs and exception repor
 1. Open https://sentry.io/signup/, create your account and a Questera organization, and choose the EU data region.
 2. Select the Developer free plan rather than paid usage. Check https://sentry.io/pricing/ for current limits. No paid GitHub integration is required.
 3. Create a Next.js project named `questera-web` and a NestJS project named `questera-api`. Copy their DSNs from project SDK settings. A DSN is a public ingestion identifier, not an upload token.
-4. Create an organization source-map upload token using Sentry's source-map setup instructions. Store it only in private Vercel/GitHub build secrets as `SENTRY_AUTH_TOKEN`; never put it in a public variable, Docker build argument or commit.
-5. Configure the variables below in local private env files or QA hosting settings. Start in `staging`. Server and browser reporting for the web app use the same web project DSN.
+4. Create an organization source-map upload token using Sentry's source-map setup instructions. Store it only in private GitHub Actions secrets as `SENTRY_AUTH_TOKEN`; never put it in a public variable, Docker build argument or commit.
+5. Configure the variables below in private runtime env files. Start with local testing or a PR preview. Server and browser reporting for the web app use the same web project DSN.
 6. Enable email alerts for new production issues. In Monitors, create one GET uptime monitor for the public API `/api/v1/health/ready`, at five-minute intervals, alerting after three consecutive failures. Localhost cannot be checked by Sentry's external monitor. Avoid additional paid monitors.
-7. After QA verification, configure production explicitly and review ingestion usage after the first week.
+7. After checking a preview, configure production explicitly and review ingestion usage after the first week.
 
 Official setup: [Next.js](https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/), [NestJS](https://docs.sentry.io/platforms/javascript/guides/nestjs/), [source maps](https://docs.sentry.io/platforms/javascript/guides/node/sourcemaps/uploading/cli/).
 
@@ -20,9 +20,7 @@ Both servers accept `OBSERVABILITY_PROVIDER=console|sentry` (default `console`),
 
 Browser build settings are `NEXT_PUBLIC_OBSERVABILITY_PROVIDER`, `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_OBSERVABILITY_TRACE_SAMPLE_RATE`, `NEXT_PUBLIC_APP_ENV` and `NEXT_PUBLIC_SENTRY_RELEASE`. Set them consistently with the web server. These public settings require a rebuild, including when disabling browser reporting. No public variable may contain the upload token. Docker web builds expose corresponding build arguments.
 
-Set `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` in Vercel build settings for web source-map upload. Build contracts and observability first: `pnpm --filter @questera/observability build && pnpm --filter @questera/contracts build && pnpm build` from `apps/web`. Set both release variables to the source revision. Uploaded maps are removed after upload.
-
-GitHub uses repository variables `SENTRY_ORG`, `SENTRY_API_PROJECT` and `SENTRY_WEB_PROJECT`, plus the secret `SENTRY_AUTH_TOKEN`. Only trusted main pushes pass the token into Docker through a BuildKit secret. API images inject debug IDs, upload matching maps, then remove maps before assembling runtime layers. If credentials are absent, uploads are explicitly skipped; the application still builds, but source-map delivery is unverified. Direct API builds can run `node scripts/api-sourcemaps.mjs` after build and before packaging. Do not run this on artifacts that are already deployed.
+GitHub uses repository variables `SENTRY_ORG`, `SENTRY_API_PROJECT` and `SENTRY_WEB_PROJECT`, plus the secret `SENTRY_AUTH_TOKEN`. Only main image builds pass the token into Docker through a BuildKit secret. API images inject debug IDs, upload matching maps, then remove maps before assembling runtime layers. If credentials are absent, uploads are explicitly skipped; the application still builds, but source-map delivery is unverified. Direct API builds can run `node scripts/api-sourcemaps.mjs` after build and before packaging. Do not run this on artifacts that are already deployed.
 
 Run the ESM API with `node --import ./apps/api/dist/instrument.js apps/api/dist/main.js`; Docker and CI use this command. Preloading is necessary for dependency tracing. Ordinary `nest start --watch` can serve local console development; use the built/preloaded command to validate Sentry instrumentation.
 
@@ -38,10 +36,10 @@ To change providers, implement `Observability`, bind it in each app adapter and 
 
 - Use Node 24 and pnpm 12.23.0. Run `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm build`.
 - Start the built API on a separate port with a local development database and `AUTH_PROVIDER=disabled` if testing anonymous routes. Check liveness/readiness and that `/api/v1/me` returns 401. Send distinct `X-Request-ID` UUIDs in concurrent requests and inspect response IDs and JSON logs. Check unmatched paths log `unmatched`, not the supplied path/query.
-- With real QA DSNs, temporarily set sampling to 1, exercise a normal web-to-API request, and inspect a connected trace, operational logs, release/environment and request correlation. Restore 0.1 afterward.
+- With a preview DSN, temporarily set sampling to 1, exercise a normal web-to-API request, and inspect a connected trace, operational logs, release/environment and request correlation. Restore 0.1 afterward.
 - Trigger temporary controlled browser, Next server and API errors locally; confirm readable code locations and a single API issue per exception. Remove triggers before committing. Inspect all payloads for private data, including SQL, request bodies, URLs and breadcrumbs.
 - Temporarily block Sentry egress; verify API and UI remain usable. Verify sign-in, a protected request, private photo upload/download and SSE in the local development Clerk instance using the account rules in AGENTS.md.
-- Source-map delivery, email delivery and external uptime checks require real Sentry configuration and a public QA deployment. Do not mark them verified until observed.
+- Source-map delivery, email delivery and external uptime checks require real Sentry configuration and a public production endpoint for external monitoring. Do not mark them verified until observed.
 
 ## Implementation verification — 2026-12-01
 

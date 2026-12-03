@@ -1,0 +1,33 @@
+name: Connect to the Questera Pi
+description: Join Tailscale with OIDC and configure pinned OpenSSH access.
+inputs:
+  client-id:
+    required: true
+    description: Tailscale federated identity client ID.
+  audience:
+    required: true
+    description: Tailscale federated identity audience.
+  ssh-key:
+    required: true
+    description: Private key for the environment-specific forced command.
+  known-hosts:
+    required: true
+    description: Trusted OpenSSH known_hosts line for the Pi.
+runs:
+  using: composite
+  steps:
+    - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+      with:
+        oauth-client-id: ${{ inputs.client-id }}
+        audience: ${{ inputs.audience }}
+        tags: tag:questera-deploy
+    - shell: bash
+      env:
+        PI_SSH_KEY: ${{ inputs.ssh-key }}
+        PI_KNOWN_HOSTS: ${{ inputs.known-hosts }}
+      run: |
+        umask 077
+        test -n "$PI_SSH_KEY"
+        test -n "$PI_KNOWN_HOSTS"
+        printf '%s\n' "$PI_SSH_KEY" > "$RUNNER_TEMP/questera-pi.key"
+        printf '%s\n' "$PI_KNOWN_HOSTS" > "$RUNNER_TEMP/questera-pi.known_hosts"

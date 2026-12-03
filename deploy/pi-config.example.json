@@ -1,0 +1,9 @@
+{
+  "repository": "OWNER/REPOSITORY",
+  "preview_slots": 0,
+  "preview_origins": [],
+  "production_project": "questera-api",
+  "production_directory": "/etc/questera-deploy/production",
+  "production_api_origin": "",
+  "production_web_origin": ""
+}

@@ -1,6 +1,7 @@
 name: CI and container images
 on:
   pull_request:
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
   workflow_dispatch:
@@ -16,6 +17,9 @@ jobs:
       AUTH_PROVIDER: disabled
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v6
         with:
@@ -53,26 +57,36 @@ jobs:
           curl --silent --show-error --retry 15 --retry-delay 1 --retry-connrefused --output /dev/null http://127.0.0.1:9000/
           node --test apps/api/test/storage.integration.mjs
 
-  images:
+  main-images:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: checks
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - { name: api, file: apps/api/Dockerfile, target: runtime, publish: true }
-          - { name: migrate, file: apps/api/Dockerfile, target: migration, publish: true }
-          - { name: web, file: apps/web/Dockerfile, target: runtime, publish: false }
+          - { name: api, file: apps/api/Dockerfile, target: runtime, platforms: 'linux/amd64,linux/arm64' }
+          - { name: migrate, file: apps/api/Dockerfile, target: migration, platforms: 'linux/amd64,linux/arm64' }
+          - { name: web, file: apps/web/Dockerfile, target: runtime, platforms: 'linux/amd64,linux/arm64' }
+          - { name: postgis, file: deploy/postgis.Dockerfile, target: '', platforms: linux/arm64 }
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - if: matrix.name == 'web'
+        env:
+          CLERK_KEY: ${{ vars.CLERK_PRODUCTION_PUBLISHABLE_KEY }}
+        run: test -n "$CLERK_KEY" || { echo 'Set CLERK_PRODUCTION_PUBLISHABLE_KEY'; exit 1; }
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - id: image
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+        env:
+          SERVICE: ${{ matrix.name }}
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-$SERVICE" >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@v3
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.publish
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -81,19 +95,68 @@ jobs:
         id: build
         with:
           build-args: |
+            NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${{ matrix.name == 'web' && vars.CLERK_PRODUCTION_PUBLISHABLE_KEY || '' }}
+            NEXT_PUBLIC_APP_ENV=production
             SENTRY_ORG=${{ vars.SENTRY_ORG }}
             SENTRY_PROJECT=${{ matrix.name == 'api' && vars.SENTRY_API_PROJECT || vars.SENTRY_WEB_PROJECT }}
             SENTRY_RELEASE=${{ github.sha }}
             NEXT_PUBLIC_SENTRY_RELEASE=${{ github.sha }}
           secrets: |
-            sentry_auth_token=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.SENTRY_AUTH_TOKEN || '' }}
+            sentry_auth_token=${{ matrix.name == 'api' && secrets.SENTRY_AUTH_TOKEN || matrix.name == 'web' && secrets.SENTRY_AUTH_TOKEN || '' }}
           context: .
           file: ${{ matrix.file }}
           target: ${{ matrix.target }}
-          platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.publish }}
+          platforms: ${{ matrix.platforms }}
+          push: true
           tags: ${{ steps.image.outputs.name }}:sha-${{ github.sha }}
-      - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.publish
-        env:
+      - env:
           IMAGE: ${{ steps.image.outputs.name }}@${{ steps.build.outputs.digest }}
-        run: echo "$IMAGE" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          printf '%s\n' "$IMAGE" > image.txt
+          printf '%s\n' "$IMAGE" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: main-${{ matrix.name }}
+          path: image.txt
+          if-no-files-found: error
+          overwrite: true
+
+  preview-images:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: checks
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      matrix:
+        include:
+          - { name: api, file: apps/api/Dockerfile, target: runtime }
+          - { name: migrate, file: apps/api/Dockerfile, target: migration }
+          - { name: web, file: apps/web/Dockerfile, target: runtime }
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - if: matrix.name == 'web'
+        env:
+          CLERK_KEY: ${{ vars.CLERK_PREVIEW_PUBLISHABLE_KEY }}
+        run: test -n "$CLERK_KEY" || { echo 'Set CLERK_PREVIEW_PUBLISHABLE_KEY'; exit 1; }
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          platforms: linux/arm64
+          build-args: |
+            NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${{ matrix.name == 'web' && vars.CLERK_PREVIEW_PUBLISHABLE_KEY || '' }}
+          tags: questera-preview-${{ matrix.name }}:${{ github.event.pull_request.head.sha }}
+          provenance: false
+          outputs: type=docker,dest=${{ runner.temp }}/image.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-${{ matrix.name }}
+          path: ${{ runner.temp }}/image.tar
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true

@@ -8,7 +8,7 @@ apps/api/src/generated/
 .env.*
 !.env.example
 !.env.local.example
-!/deploy/.env.qa.example
+!/deploy/.env.preview.example
 /deploy/*.env
-/deploy/qa-storage-certs/
+/deploy/*-certs/
 *.dump

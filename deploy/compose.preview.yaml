@@ -1,0 +1,24 @@
+# Overlay for the repository's compose.yaml.
+services:
+  db:
+    build: !reset null
+    image: ${DB_IMAGE:?Set DB_IMAGE to a GHCR digest}
+    ports: !reset []
+    restart: unless-stopped
+  storage:
+    ports: !reset []
+    restart: unless-stopped
+  migrate:
+    build: !reset null
+    image: ${MIGRATE_IMAGE:?Set MIGRATE_IMAGE to a GHCR digest}
+  api:
+    build: !reset null
+    image: ${API_IMAGE:?Set API_IMAGE to a GHCR digest}
+    ports: !reset []
+    restart: unless-stopped
+  web:
+    build: !reset null
+    image: ${WEB_IMAGE:?Set WEB_IMAGE to a GHCR digest}
+    ports: !override
+      - "127.0.0.1:${WEB_PORT:?Set WEB_PORT}:3000"
+    restart: unless-stopped

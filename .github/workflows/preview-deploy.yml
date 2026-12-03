@@ -1,0 +1,45 @@
+name: Reconcile Questera previews
+on:
+  workflow_run:
+    workflows: ['Publish Questera preview images', 'Preview close signal']
+    types: [completed]
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: questera-preview-reconcile
+  queue: max
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+  id-token: write
+
+jobs:
+  reconcile:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      vars.PI_PREVIEW_AUTOMATION == 'true' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    environment: pi-preview
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pi-ssh
+        with:
+          client-id: ${{ vars.TS_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          ssh-key: ${{ secrets.PI_SSH_KEY }}
+          known-hosts: ${{ vars.PI_SSH_KNOWN_HOSTS }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PI_PREVIEW_TRUSTED_USERS: ${{ vars.PI_PREVIEW_TRUSTED_USERS }}
+          PI_SSH_HOST: ${{ vars.PI_SSH_HOST }}
+          PI_SSH_PORT: ${{ vars.PI_SSH_PORT }}
+          PI_SSH_USER: ${{ vars.PI_SSH_USER }}
+        run: python3 deploy/pi-workflow.py reconcile
