@@ -1,6 +1,6 @@
 # Backup and recovery
 
-Use a PostgreSQL client at least as new as the server. Use a TLS-verified migration or backup role and provide credentials through an untracked service file and `.pgpass` with mode 0600. For these examples configure `questera-backup` and `questera-restore` in the PostgreSQL service file. Select only Questera schemas. On Supabase avoid dumping provider-owned schemas. The application tables currently live in `public`. A schema-filtered dump may exclude PostGIS extension definitions, so enable PostGIS on the destination first.
+Use a PostgreSQL client at least as new as the server. Use a TLS-verified migration or backup role and provide credentials through an untracked service file and `.pgpass` with mode 0600. For these examples configure `questera-backup` and `questera-restore` in the PostgreSQL service file. Select only Questera schemas. The application tables currently live in `public`. A schema-filtered dump may exclude PostGIS extension definitions, so enable PostGIS on the destination first.
 
 ```sh
 umask 077

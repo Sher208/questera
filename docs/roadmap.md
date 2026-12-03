@@ -39,7 +39,7 @@ Player and Gamemaster navigation now use separate workspaces on the same account
 
 ## Infrastructure rollout
 
-The repository contains portable API and web images, PostgreSQL/PostGIS and S3 integration checks, and an opt-in Pi QA configuration with private SeaweedFS on a capped filesystem. Deployment milestones still include the QA provider smoke tests, a first Pi release, and an off-site recovery drill. See [deployment](deployment.md) and [backup and recovery](backup-and-recovery.md).
+The repository contains portable API and web images and PostgreSQL/PostGIS and S3 integration checks. Pi deployment covers operator-initiated releases from `main` and up to two disposable PR preview slots. GitHub and Tailscale setup, production provider configuration, the first live release, preview capacity testing and an off-site recovery drill remain. See the [Pi deployment runbook](pi-deployment-runbook.md) and [backup and recovery](backup-and-recovery.md).
 
 ## Interface refresh
 

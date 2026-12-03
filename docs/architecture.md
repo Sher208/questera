@@ -2,7 +2,7 @@
 
 Next.js renders the development status page at `/status` on request and fetches the versioned NestJS REST endpoint at the configured API origin. A shared Zod contract defines the health response. The API checks PostgreSQL with a Prisma raw query and returns 503 when the query fails. Builds require neither a database nor an API process.
 
-Run both application processes in WSL or use the optional Compose profiles. The local PostgreSQL database has a persistent volume, and Prisma owns schema migrations. Production deploys the applications independently.
+Run both application processes in WSL or use the optional Compose profiles. The local PostgreSQL database has a persistent volume, and Prisma owns schema migrations. Production runs the web and API as separate containers on the Pi.
 
 Clerk handles identity and Google OAuth. The Next.js proxy initializes Clerk request state. Each protected page checks the session before rendering its content or making API calls and redirects signed-out visitors to sign-in. The Profile server component forwards the Clerk session token as a bearer token to `GET /api/v1/me`. NestJS independently verifies the session and requires a configured Clerk issuer and an allowed frontend origin. Next.js calls the API server-side, so this flow needs no browser CORS policy.
 
@@ -98,12 +98,13 @@ The worker’s cache is versioned and activation removes only older caches with 
 
 ```mermaid
 flowchart LR
-  B[Browser] --> W[Next.js on Vercel]
+  B[Browser] --> T[Cloudflare Tunnel]
   B --> C[Clerk]
-  W -->|Bearer over HTTPS| T[Cloudflare Tunnel]
   T --> P[Traefik on Pi]
-  P --> A[NestJS container]
-  A -->|Prisma and pg| D[Supabase PostgreSQL and PostGIS]
+  P --> W[Next.js container on Pi]
+  P --> A[NestJS container on Pi]
+  W -->|Bearer over public API HTTPS origin| T
+  A -->|Prisma and pg| D[PostgreSQL and PostGIS]
   A -->|S3 adapter| S[Private storage]
   A -->|Verify and fetch identity profile| C
   C -->|Signed deletion webhook| T
@@ -111,9 +112,9 @@ flowchart LR
 
 Questera is a modular monolith. Nest controllers retain gameplay orchestration and validation. Prisma and PostgreSQL provide persistence, locks and transactions. The identity provider port returns an issuer and subject. The database maps those to application user UUIDs. The object storage port stores bytes under stable keys. Runtime configuration selects infrastructure implementations and deployment config wires networking independently.
 
-QA places SeaweedFS on the same Pi as the API with a capped storage filesystem. The API reaches it over private HTTPS on a dedicated Docker network. Production uses the same S3 adapter with Cloudflare R2.
-
 SSE streams poll database snapshots per connection and reconnect after roughly 20 seconds. Replica restarts lose open streams and the in-process signing key cache. Persistent state stays in PostgreSQL and private object storage, so sticky sessions and Redis are unnecessary. Media writes and DB commits cannot be atomic across providers. Failed transactions can leave unreferenced objects; inventory evidence and reference keys before orphan cleanup and allow a safety window for in-flight writes.
+
+Production uses separately configured PostgreSQL and private S3-compatible storage. Each PR preview runs an isolated Compose project with its own PostGIS and SeaweedFS volumes and reaches its API over a private Docker network. Tailscale serves the preview web port. GitHub builds the images and operators select production releases. Local development uses its own Compose project. See the [Pi deployment runbook](pi-deployment-runbook.md).
 
 See [infrastructure](infrastructure.md), [deployment](deployment.md), [provider migration](provider-migration.md), and [backup and recovery](backup-and-recovery.md).
 
